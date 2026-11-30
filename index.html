@@ -565,6 +565,22 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover{ background:rgba(15,
 .sp-preview{ background:var(--amber); color:#fff; border-radius:12px; padding:10px 12px; font-size:12.5px; margin-bottom:10px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
 .sp-preview.sp-test{ background:#B45309; }
 .mc-box{ border:1.5px solid #0FA3B1; }
+.lead-line{ font-size:12px; margin-top:6px; padding:5px 8px; border-radius:8px; }
+.lead-line.over{ background:var(--red-bg); color:var(--red); }
+.lead-line.today{ background:rgba(245,158,11,.14); color:#B45309; }
+.lead-line.later{ background:var(--gray-bg); color:var(--muted); }
+.lead-pill{ font-size:11px; font-weight:800; border-radius:99px; padding:3px 10px; }
+.lead-pill.over{ background:var(--red); color:#fff; }
+.lead-pill.today{ background:#D97706; color:#fff; }
+.lead-pill.later{ background:var(--gray-bg); color:var(--muted); }
+.lead-next{ font-size:13px; }
+.lead-edit{ cursor:pointer; color:#0FA3B1; font-weight:700; margin-left:6px; text-decoration:underline; }
+.lead-log{ margin-top:8px; }
+.lead-item{ border-left:3px solid #0FA3B1; padding:6px 0 6px 10px; margin-bottom:6px; }
+.lead-item.closed{ border-left-color:var(--red); }
+.lead-meta{ font-size:12px; color:var(--muted); }
+.lead-meta b{ color:var(--ink); }
+.lead-note{ font-size:13.5px; margin-top:2px; }
 .mr-launch{ display:flex; align-items:center; gap:12px; width:100%; text-align:left; border:1.5px solid #0FA3B1; background:linear-gradient(90deg, rgba(15,163,177,.14), rgba(15,163,177,.04)); color:var(--ink); border-radius:14px; padding:12px 14px; margin-bottom:12px; cursor:pointer; font-family:inherit; }
 .mr-launch > span:first-child{ font-size:26px; }
 .mr-launch b{ font-size:15.5px; }
@@ -1669,7 +1685,7 @@ const CONFIG = {
 };
 const BACKEND_READY = CONFIG.API_URL && CONFIG.API_URL.indexOf('REPLACE_WITH') !== 0;
 const REFRESH_INTERVAL_MS = 20000;
-const APP_VERSION = 'Nov 23, 2026 \u00b7 10:00 AM';
+const APP_VERSION = 'Nov 29, 2026 \u00b7 6:30 PM';
 
 /* Cross-app link to the Equipment Tracker's own Google Sheets backend (a
    different Sheet, different Apps Script deployment). When a Mitigation
@@ -2415,6 +2431,7 @@ async function loadData(silent){
     renderAll();
     checkNewSubUpdates();
     if(pinUser) setTimeout(checkMyMessages, 400);
+    if(pinUser) setTimeout(equipmentCatchUp, 3000);
     renderEquipmentSyncBanner();
   }catch(e){
     if(e instanceof AuthError){ setSyncing(false); showSignedOut(e.roster); return; }
@@ -2489,6 +2506,8 @@ function mergeJob(mine, theirs){
   m.subLog = unionById(m.subLog, theirs.subLog);
   if(m.mitLog || theirs.mitLog) m.mitLog = unionById(m.mitLog, theirs.mitLog);
   m.activity = unionById(m.activity, theirs.activity);
+  if(m.leadContacts || theirs.leadContacts) m.leadContacts = unionById(m.leadContacts, theirs.leadContacts);
+  if(theirs.nextContact && (!m.nextContact || (theirs.nextContact.at||'') > (m.nextContact.at||''))) m.nextContact = theirs.nextContact;
   applyRemoved(m);
   m.subAreas = [...new Set([...(m.subAreas||[]), ...(theirs.subAreas||[])])];
   m.subTasks = [...new Set([...(m.subTasks||[]), ...(theirs.subTasks||[])])];
@@ -2966,7 +2985,7 @@ function renderJobsList(){
   if(jobsStatusFilter==='Pipeline'){
     let list = visibleJobs()
       .filter(j=>scopeStatus(j.scopes[key])==='Pipeline' && passesJobFilters(j))
-      .sort((a,b)=> ((b.scopes[key].createdAt||b.dateReceived)||'').localeCompare((a.scopes[key].createdAt||a.dateReceived)||''));
+      .sort((a,b)=> followUpDue(a).localeCompare(followUpDue(b)) || ((b.scopes[key].createdAt||b.dateReceived)||'').localeCompare((a.scopes[key].createdAt||a.dateReceived)||'')); // most overdue follow-up first
     if(q) list = list.filter(j=>j.customerName.toLowerCase().includes(q));
     if(list.length===0){
       wrap.innerHTML = q
@@ -2989,6 +3008,7 @@ function renderJobsList(){
           <span class="prob-pct">${sc.probability}% likely</span>
           <span class="prob-stage">${j.assignedTo||'Unassigned'}</span>
         </div>
+        ${leadFollowUpChip(j)}
       </div>`;
     }).join('');
     return;
@@ -3470,6 +3490,7 @@ function renderJobDetail(){
   if(job.scopes.mitigation && job.scopes.reconstruction){
     html += totalFinancialSummaryHtml(job);
   }
+  html += leadSectionHtml(job);
   html += mitSectionHtml(job);
   html += subSectionHtml(job);
   if(NOTES_BACKEND && !mitSectionHtml(job) && !subSectionHtml(job)) html += `<div class="jd-section">${jobNotesForCrewHtml(job)}</div>`;
@@ -4016,7 +4037,7 @@ function removeMitigationScope(){
   if(!job.scopes.reconstruction){
     const rc = newScope(dateOnly(sc.createdAt) || job.dateReceived);
     rc.probability = sc.probability>0 ? sc.probability : 50;
-    if(rc.probability>=100) rc.landedAt = sc.landedAt || new Date().toISOString();
+    if(rc.probability>=100){ rc.landedAt = sc.landedAt || new Date().toISOString(); setTimeout(()=>syncMitigationLandedToEquipmentTracker(job, 'Reconstruction'), 500); }
     rc.payerType = sc.payerType; rc.insuranceCompany = sc.insuranceCompany||''; rc.paymentTerms = sc.paymentTerms||'Due on Receipt';
     job.scopes.reconstruction = rc;
   }
@@ -4061,7 +4082,7 @@ function setProbability(type, value, fromSlider){
   if(value>0) sc.lossReason = '';
   if(value===100 && !sc.landedAt){
     sc.landedAt = new Date().toISOString();
-    if(type==='Mitigation') syncMitigationLandedToEquipmentTracker(job);
+    syncMitigationLandedToEquipmentTracker(job, type); // mitigation OR reconstruction
   }
   if(value<100) sc.landedAt = null;
   if(!fromSlider || value%25===0) logActivity(job, `${type} set to ${value===100?'Landed (100%)':value+'%'}`);
@@ -4071,7 +4092,7 @@ function setProbability(type, value, fromSlider){
   if(!fromSlider) renderAll(); else { renderJobsList(); renderHome(); }
   if(value===100) showToast(`${type} landed! Moved to Active`);
 }
-async function syncMitigationLandedToEquipmentTracker(job){
+async function syncMitigationLandedToEquipmentTracker(job, type){
   if(!EQUIPMENT_SYNC_READY || !job.customerName) return;
   try{
     const getRes = await fetch(`${EQUIPMENT_API_URL}?action=getAll`);
@@ -4094,9 +4115,10 @@ async function syncMitigationLandedToEquipmentTracker(job){
     // normal saveJobs() round trip — rather than just this one device, so a
     // failure doesn't quietly go unnoticed until someone happens to check
     // Equipment Tracker and finds a customer name missing.
-    if(job.scopes && job.scopes.mitigation){
-      job.scopes.mitigation.equipmentSyncFailed = true;
-      job.scopes.mitigation.equipmentSyncFailedAt = new Date().toISOString();
+    const fsc = (type==='Reconstruction' ? job.scopes.reconstruction : job.scopes.mitigation) || job.scopes.mitigation || job.scopes.reconstruction;
+    if(fsc){
+      fsc.equipmentSyncFailed = true;
+      fsc.equipmentSyncFailedAt = new Date().toISOString();
       saveJobs();
       renderEquipmentSyncBanner();
     }
@@ -4106,9 +4128,33 @@ async function syncMitigationLandedToEquipmentTracker(job){
 // explicitly acknowledges it. Reads straight off the job data, so it shows
 // up for whoever opens Job Tracker next, on any device, not just the one
 // where the failure happened.
+function eqSyncFailed(j){ return !!(j.scopes && ((j.scopes.mitigation && j.scopes.mitigation.equipmentSyncFailed) || (j.scopes.reconstruction && j.scopes.reconstruction.equipmentSyncFailed))); }
+// Once a day (office), make sure every open landed job — mitigation OR reconstruction —
+// is in the Equipment Tracker's customer list. Catches jobs that landed as
+// reconstruction-only before this fix, or that landed some other way.
+async function equipmentCatchUp(){
+  if(!EQUIPMENT_SYNC_READY || fieldData() || subMode() || !pinUser) return;
+  let last = ''; try{ last = localStorage.getItem('vodaEqCatchUp') || ''; }catch(e){}
+  if(last === todayStr()) return;
+  const want = visibleJobs().filter(j=>!j.completed && !j.archived && j.customerName && (scopeStatus(j.scopes.mitigation)==='Landed' || scopeStatus(j.scopes.reconstruction)==='Landed'));
+  if(!want.length) return;
+  try{
+    const getData = await (await fetch(`${EQUIPMENT_API_URL}?action=getAll`)).json();
+    const clients = (getData.clients || []).slice();
+    const have = new Set(clients.map(c=>String(c.name||'').trim().toLowerCase()));
+    const add = want.filter(j=>!have.has(j.customerName.trim().toLowerCase()));
+    if(add.length){
+      add.forEach(j=>clients.push({ name: j.customerName, address: j.address || '' }));
+      const res = await fetch(EQUIPMENT_API_URL, { method:'POST', body: JSON.stringify({ action:'saveClientInfo', data: clients }) });
+      if(!res.ok) throw new Error('rejected');
+      console.log('Equipment Tracker catch-up added:', add.map(j=>j.customerName).join(', '));
+    }
+    try{ localStorage.setItem('vodaEqCatchUp', todayStr()); }catch(e){}
+  }catch(e){ console.error('Equipment Tracker catch-up failed', e); }
+}
 function renderEquipmentSyncBanner(){
   let banner = document.getElementById('equipmentSyncBanner');
-  const failed = jobs.filter(j => j.scopes && j.scopes.mitigation && j.scopes.mitigation.equipmentSyncFailed);
+  const failed = jobs.filter(eqSyncFailed);
   if(failed.length === 0){
     if(banner) banner.remove();
     return;
@@ -4126,8 +4172,8 @@ function renderEquipmentSyncBanner(){
 }
 function dismissEquipmentSyncBanner(){
   if(!confirm("Confirm you've seen this and dealt with it (checked or manually added the customer in Equipment Tracker)?")) return;
-  const failed = jobs.filter(j => j.scopes && j.scopes.mitigation && j.scopes.mitigation.equipmentSyncFailed);
-  failed.forEach(j=>{ j.scopes.mitigation.equipmentSyncFailed = false; });
+  const failed = jobs.filter(eqSyncFailed);
+  failed.forEach(j=>{ ['mitigation','reconstruction'].forEach(k=>{ if(j.scopes[k]) j.scopes[k].equipmentSyncFailed = false; }); });
   saveJobs();
   renderEquipmentSyncBanner();
 }
@@ -4753,7 +4799,7 @@ function finishPinLogin(name, verified){
   showToast(`Signed in as ${name}`);
   if(!memberHasPin(name) && anyPinsSet()) setTimeout(()=>showToast('You don’t have a PIN yet — ask a manager to set one'), 2900);
   if(reload) loadData(); // what you can see depends on who you are
-  else setTimeout(checkMyMessages, 400);
+  else { setTimeout(checkMyMessages, 400); setTimeout(equipmentCatchUp, 3000); }
 }
 function switchUser(){
   if(!confirm(`Signed in as ${pinUser||'nobody'}.\n\nSwitch to a different person?`)) return;
@@ -7521,6 +7567,9 @@ function morningReportHtml(person){
   h += sec('Planned visits that were missed', missed.length, table(['Job','Side','Who','Was planned','Days since'], missed.map(({j,who,nv,kind})=>tr([jl(j), kind, escapeHtml(who||'—'), `${dayShort(nv.date)} ${escapeHtml(nv.window||'')}`, ago(nv.date)], 'row-red'))), 'No missed visits.');
   if(unseen.length) h += sec('Crew notes not seen yet', unseen.length, table(['To','Job','Note','Sent'], unseen.map(m=>tr([escapeHtml(m.to), escapeHtml(m.jobName||'General'), escapeHtml(m.text.slice(0,140))+(m.text.length>140?'…':''), fmtStamp(m.at)]))), '');
 
+  const leads = jobs.filter(isOpenLead).map(j=>({ j, st: followUpState(j), lc: lastContact(j) })).filter(x=>x.st.cls!=='later').sort((a,b)=>a.st.due.localeCompare(b.st.due));
+  h += `<div class="mr-group">Pipeline follow-ups</div>`;
+  h += sec('Leads to contact today', leads.length, table(['Lead','Scope','Follow-up','Last contact','Reminder','Assigned'], leads.map(({j,st,lc})=>tr([jl(j), pipelineScopes(j).join(' & '), `<span class="${st.cls==='over'?'red':''}">${st.cls==='over' ? daysBetween(st.due, today)+'d overdue' : 'today'}</span><div class="sm">${fmtDate(st.due)}</div>`, lc ? `${escapeHtml(lc.method)} ${fmtDate(lc.date)}${lc.note?`<div class="sm">${escapeHtml(lc.note.slice(0,90))}${lc.note.length>90?'…':''}</div>`:''}` : '<span class="red">Never contacted</span>', escapeHtml((j.nextContact && j.nextContact.note) || ''), escapeHtml(j.assignedTo||'—')], st.cls==='over'?'row-red':''))), 'No pipeline follow-ups due today.');
   h += `<div class="mr-group">Estimates</div>`;
   h += sec('No estimate yet &mdash; in-house', estIn.length, table(['Job','Scope','Stage','Waiting','Assigned'], estIn.map(x=>tr([jl(x.j), x.type, scopeStatus(x.sc)==='Pipeline' ? 'Lead' : 'Landed', `${x.since?fmtDate(x.since):'—'}<div class="sm">${ago(x.since)}</div>`, escapeHtml(x.j.assignedTo||'—')], 'row-red'))), 'Every open job has an estimate (or it\u2019s out at ' + ESTIMATE_VENDOR + ').');
   h += sec(`Out at ${ESTIMATE_VENDOR}`, estOut.length, table(['Job','Scope','Sent','Waiting','Sent by'], estOut.map(x=>{ const d = daysBetween(x.out.sentAt, today); return tr([jl(x.j), x.type, fmtDate(x.out.sentAt), `<span class="${d>7?'red':''}">${d} day${d===1?'':'s'}</span>`, escapeHtml(x.out.by||'—')], d>7?'row-amber':''); })), `Nothing out at ${ESTIMATE_VENDOR} right now.`);
@@ -7549,6 +7598,145 @@ function morningReportHtml(person){
   if(reconPipe.length) h += sec('Reconstruction estimates waiting to land', reconPipe.length, table(['Job','Next step','Received','Assigned'], reconPipe.map(j=>tr([jl(j), escapeHtml(phaseNext(j,'Reconstruction')||'—'), `${fmtDate(j.dateReceived)}<div class="sm">${ago(j.dateReceived)}</div>`, escapeHtml(j.assignedTo||'—')]))), '');
   h += `<div class="report-footer">Voda Job Tracker &middot; Morning Report &middot; ${fmtDate(today)} &middot; Check off each line as it's handled.</div>`;
   return h;
+}
+
+/* =====================================================================
+   PIPELINE FOLLOW-UPS ("Log contact")
+   For leads we're trying to land: each contact is logged with the date,
+   how (call / text / email / in person / voicemail), a short note and the
+   next follow-up date. "Lost / Denied" closes the lead with a reason so it
+   drops off every follow-up list.
+   Stored on the job:
+     job.leadContacts = [{ id, date, method, note, by, at, nextDate }]
+     job.nextContact  = { date, note, by, at }   // '' date = none set
+   ===================================================================== */
+const LEAD_METHODS = ['Call','Text','Email','In person','Left voicemail'];
+const FOLLOW_UP_DAYS = 2; // default "next contact" suggestion
+function pipelineScopes(job){ return [['mitigation','Mitigation'],['reconstruction','Reconstruction']].filter(([k])=>scopeStatus(job.scopes[k])==='Pipeline').map(([k,t])=>t); }
+function isOpenLead(job){ return !job.archived && pipelineScopes(job).length>0; }
+function leadContacts(job){ return (job.leadContacts||[]).slice().sort((a,b)=>((b.date||'')+(b.at||'')).localeCompare((a.date||'')+(a.at||''))); }
+function lastContact(job){ return leadContacts(job)[0] || null; }
+// when to follow up: the set next-contact date, else 2 days after the last contact, else today (never contacted)
+function followUpDue(job){
+  if(job.nextContact && job.nextContact.date) return job.nextContact.date;
+  const lc = lastContact(job);
+  if(lc) return addDays(lc.date, FOLLOW_UP_DAYS);
+  return dateOnly(job.dateReceived || todayStr()) || todayStr();
+}
+function followUpState(job){
+  const due = followUpDue(job), t = todayStr();
+  if(!lastContact(job) && !(job.nextContact && job.nextContact.date)){ const age = Math.max(0, daysBetween(due, t)); return { due, cls: age>0 ? 'over' : 'today', label: age>0 ? `No contact logged · lead ${age}d old` : 'New lead — make first contact' }; }
+  if(due < t) return { due, cls:'over', label: `Follow-up ${daysBetween(due, t)}d overdue` };
+  if(due === t) return { due, cls:'today', label: 'Follow up today' };
+  return { due, cls:'later', label: `Next contact ${fmtDate(due)}` };
+}
+function leadFollowUpChip(job){
+  if(!isOpenLead(job)) return '';
+  const s = followUpState(job), lc = lastContact(job);
+  return `<div class="lead-line ${s.cls}"><b>${s.label}</b>${lc ? ` &middot; last: ${escapeHtml(lc.method)} ${fmtDate(lc.date)}` : ''}</div>`;
+}
+let lcDraft = null;
+function openLogContact(jobId){
+  const job = getJob(jobId || currentJobId); if(!job) return;
+  lcDraft = { jobId: job.id, date: todayStr(), method: '', note: '', next: addDays(todayStr(), FOLLOW_UP_DAYS), nextNote: '' };
+  renderLogContact();
+}
+function renderLogContact(){
+  const d = lcDraft, job = getJob(d.jobId); if(!job) return;
+  let pop = document.getElementById('lcPop');
+  if(!pop){ pop = document.createElement('div'); pop.className = 'nj-pop'; pop.id = 'lcPop'; document.body.appendChild(pop); }
+  const quick = [['+1 day',1],['+2 days',2],['+1 week',7],['+2 weeks',14]];
+  pop.innerHTML = `<div class="nj-card">
+    <div style="font-weight:800;font-size:16px;">Log contact &mdash; ${escapeHtml(job.customerName)}</div>
+    <div class="muted" style="font-size:12.5px;">${pipelineScopes(job).join(' & ') || 'Lead'}${job.phone ? ' &middot; <a href="tel:'+escapeHtml(job.phone.replace(/[^0-9+]/g,''))+'">'+escapeHtml(job.phone)+'</a>' : ''}</div>
+    <label class="lnl">How did you reach out?</label>
+    <div class="tog-row" style="margin-top:6px;">${LEAD_METHODS.map(m=>`<button type="button" class="tog ${d.method===m?'on':''}" onclick="lcDraft.method='${m}'; renderLogContact();">${m}</button>`).join('')}</div>
+    <div class="jd-field-row" style="margin-top:4px;">
+      <div class="field"><label>Date</label><input type="date" value="${d.date}" onchange="lcDraft.date=this.value"></div>
+    </div>
+    <label class="lnl">What happened? <span class="muted">(short note)</span></label>
+    <textarea rows="3" placeholder="e.g. Talked to Maria, waiting on her adjuster's approval. Wants a call back Friday." oninput="lcDraft.note=this.value">${escapeHtml(d.note)}</textarea>
+    <label class="lnl">Next follow-up</label>
+    <div class="tog-row" style="margin-top:6px;">${quick.map(([l,n])=>`<button type="button" class="tog ${d.next===addDays(d.date||todayStr(),n)?'on':''}" onclick="lcDraft.next=addDays(lcDraft.date||todayStr(),${n}); renderLogContact();">${l}</button>`).join('')}<button type="button" class="tog ${!d.next?'on':''}" onclick="lcDraft.next=''; renderLogContact();">None</button></div>
+    <div class="jd-field-row"><div class="field"><label>Follow-up date</label><input type="date" value="${d.next||''}" onchange="lcDraft.next=this.value; renderLogContact();"></div>
+      <div class="field"><label>Reminder <span class="muted">(optional)</span></label><input value="${escapeHtml(d.nextNote)}" placeholder="e.g. Ask if adjuster approved" oninput="lcDraft.nextNote=this.value"></div></div>
+    <div class="btn-row" style="margin-top:14px;flex-wrap:wrap;">
+      <button class="btn" style="background:var(--gray-bg);color:var(--ink);" onclick="closeLogContact()">Cancel</button>
+      <button class="btn" style="background:var(--red-bg);color:var(--red);" onclick="openLeadLost()">Lost / Denied&hellip;</button>
+      <button class="btn btn-primary" onclick="saveLogContact()">Save contact</button>
+    </div>
+  </div>`;
+}
+function closeLogContact(){ const p = document.getElementById('lcPop'); if(p) p.remove(); lcDraft = null; }
+function saveLogContact(){
+  const d = lcDraft, job = getJob(d.jobId); if(!job) return;
+  if(!d.method){ showToast('Pick how you reached out (call, text, email…)', true); return; }
+  if(!dateReady(d.date)){ showToast('Enter the contact date (4-digit year)', true); return; }
+  if(d.next && !dateReady(d.next)){ showToast('Finish the follow-up date (4-digit year)', true); return; }
+  const now = new Date().toISOString();
+  if(!job.leadContacts) job.leadContacts = [];
+  job.leadContacts.push({ id: uid('LC'), date: d.date, method: d.method, note: (d.note||'').trim(), by: pinUser || '', at: now, nextDate: d.next || '' });
+  job.nextContact = { date: d.next || '', note: (d.nextNote||'').trim(), by: pinUser || '', at: now };
+  logActivity(job, `Lead contact (${d.method})${d.note.trim() ? ': '+d.note.trim().slice(0,100) : ''}${d.next ? ' — next follow-up '+fmtDate(d.next) : ''}`);
+  job.updatedAt = now;
+  closeLogContact();
+  saveJobs('Contact logged');
+  if(document.getElementById('modalJobDetail').classList.contains('active')) renderJobDetail();
+  renderAll();
+}
+function openLeadLost(){
+  const d = lcDraft, job = getJob(d.jobId); if(!job) return;
+  const scopes = pipelineScopes(job);
+  const pop = document.getElementById('lcPop');
+  pop.innerHTML = `<div class="nj-card">
+    <div style="font-weight:800;font-size:16px;">Lost / Denied &mdash; ${escapeHtml(job.customerName)}</div>
+    <div class="muted" style="font-size:12.5px;">Closes the lead so it drops off the follow-up lists.</div>
+    ${scopes.length>1 ? `<label class="lnl">Which part?</label><div class="tog-row" style="margin-top:6px;">${scopes.map(t=>`<label class="sp-check" style="margin-right:12px;"><input type="checkbox" class="llScope" value="${t}" checked> ${t}</label>`).join('')}</div>` : ''}
+    <label class="lnl">Reason</label>
+    <select id="llReason">${LOSS_REASONS.map(r=>`<option>${r}</option>`).join('')}</select>
+    <label class="lnl">Note <span class="muted">(optional)</span></label>
+    <textarea id="llNote" rows="2" placeholder="e.g. Went with ServPro, cheaper quote">${escapeHtml(d.note||'')}</textarea>
+    <div class="btn-row" style="margin-top:14px;"><button class="btn" style="background:var(--gray-bg);color:var(--ink);" onclick="renderLogContact()">Back</button>
+    <button class="btn" style="background:var(--red);color:#fff;" onclick="confirmLeadLost()">Mark lost</button></div>
+  </div>`;
+}
+function confirmLeadLost(){
+  const d = lcDraft, job = getJob(d.jobId); if(!job) return;
+  const boxes = [...document.querySelectorAll('.llScope')];
+  const types = boxes.length ? boxes.filter(b=>b.checked).map(b=>b.value) : pipelineScopes(job);
+  if(!types.length){ showToast('Pick which part was lost', true); return; }
+  const reason = document.getElementById('llReason').value, note = document.getElementById('llNote').value.trim();
+  const now = new Date().toISOString();
+  types.forEach(t=>{ const sc = getScope(job, t); sc.probability = 0; sc.lossReason = reason; sc.lossNote = note; sc.lostAt = now; sc.landedAt = null; });
+  if(!job.leadContacts) job.leadContacts = [];
+  job.leadContacts.push({ id: uid('LC'), date: todayStr(), method: 'Closed', note: `Lost / Denied — ${reason}${note ? ': '+note : ''}`, by: pinUser || '', at: now, nextDate: '', closed: true });
+  if(!isOpenLead(job)) job.nextContact = { date: '', note: '', by: pinUser || '', at: now };
+  logActivity(job, `${types.join(' & ')} marked Lost — ${reason}${note ? ' ('+note+')' : ''}`);
+  job.updatedAt = now;
+  closeLogContact();
+  saveJobs('Marked lost');
+  if(document.getElementById('modalJobDetail').classList.contains('active')) renderJobDetail();
+  renderAll();
+}
+function setNextContact(jobId){
+  const job = getJob(jobId); if(!job) return;
+  const v = prompt('Next follow-up date (YYYY-MM-DD), or leave blank for none:', job.nextContact && job.nextContact.date || addDays(todayStr(), FOLLOW_UP_DAYS));
+  if(v===null) return;
+  if(v.trim() && !dateReady(v.trim())){ showToast('Use the format 2026-12-01', true); return; }
+  job.nextContact = { ...(job.nextContact||{}), date: v.trim(), by: pinUser || '', at: new Date().toISOString() };
+  job.updatedAt = new Date().toISOString();
+  saveJobs('Follow-up date saved'); renderJobDetail(); renderAll();
+}
+function leadSectionHtml(job){
+  const open = isOpenLead(job), log = leadContacts(job);
+  if(!open && !log.length) return '';
+  const s = open ? followUpState(job) : null;
+  return `<div class="jd-section">
+    <div class="jd-section-head"><div class="h">${open ? 'Pipeline follow-up' : 'Lead history'}</div>${open ? `<span class="lead-pill ${s.cls}">${s.label}</span>` : ''}</div>
+    ${open ? `<div class="lead-next">Next contact: <b>${job.nextContact && job.nextContact.date ? fmtDate(job.nextContact.date) : (log.length ? fmtDate(followUpDue(job))+' <span class="muted">(2 days after last contact)</span>' : 'today <span class="muted">(never contacted)</span>')}</b>${job.nextContact && job.nextContact.note ? ` &mdash; ${escapeHtml(job.nextContact.note)}` : ''} <a class="lead-edit" onclick="setNextContact('${job.id}')">change</a></div>
+      <button class="btn btn-primary" style="width:100%;margin:10px 0 6px;" onclick="openLogContact('${job.id}')">+ Log contact</button>` : ''}
+    ${log.length ? `<div class="lead-log">${log.map(c=>`<div class="lead-item ${c.closed?'closed':''}"><div class="lead-meta"><b>${escapeHtml(c.method)}</b> &middot; ${fmtDate(c.date)}${c.by ? ' &middot; '+escapeHtml(c.by) : ''}${c.nextDate ? ` &middot; <span class="muted">next: ${fmtDate(c.nextDate)}</span>` : ''}</div>${c.note ? `<div class="lead-note">${escapeHtml(c.note)}</div>` : ''}</div>`).join('')}</div>` : '<div class="empty" style="padding:6px 0;">No contacts logged yet.</div>'}
+  </div>`;
 }
 
 /* ---------- Home: today's sub updates + who hasn't sent one ---------- */
