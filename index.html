@@ -565,6 +565,8 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover{ background:rgba(15,
 .sp-preview{ background:var(--amber); color:#fff; border-radius:12px; padding:10px 12px; font-size:12.5px; margin-bottom:10px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
 .sp-preview.sp-test{ background:#B45309; }
 .mc-box{ border:1.5px solid #0FA3B1; }
+#unsavedBanner{ position:fixed; left:12px; right:12px; bottom:12px; z-index:10060; background:#7A2131; color:#fff; border-radius:12px; padding:12px 14px; display:flex; gap:12px; align-items:center; justify-content:space-between; font-size:13px; line-height:1.4; box-shadow:0 8px 24px rgba(0,0,0,.25); }
+#unsavedBanner button{ flex-shrink:0; background:#fff; color:#7A2131; border:none; border-radius:8px; padding:8px 14px; font-weight:800; cursor:pointer; }
 .lead-line{ font-size:12px; margin-top:6px; padding:5px 8px; border-radius:8px; }
 .lead-line.over{ background:var(--red-bg); color:var(--red); }
 .lead-line.today{ background:rgba(245,158,11,.14); color:#B45309; }
@@ -1685,7 +1687,7 @@ const CONFIG = {
 };
 const BACKEND_READY = CONFIG.API_URL && CONFIG.API_URL.indexOf('REPLACE_WITH') !== 0;
 const REFRESH_INTERVAL_MS = 20000;
-const APP_VERSION = 'Nov 29, 2026 \u00b7 6:30 PM';
+const APP_VERSION = 'Dec 1, 2026 \u00b7 7:30 PM';
 
 /* Cross-app link to the Equipment Tracker's own Google Sheets backend (a
    different Sheet, different Apps Script deployment). When a Mitigation
@@ -2124,6 +2126,8 @@ function setSyncing(on, failed){
    (never inside the job), so jobs stay small and nobody's older copy can wipe
    a note out. With the old script the app works exactly as before. */
 let NOTES_BACKEND = false;
+let PATCH_BACKEND = false;   // Google script v3.6+: save only changed jobs, with a revision check
+let rowRev = {};             // job id -> rev the server last told us
 let serverNoteIds = new Set();
 let noteLocalSnap = new Map();
 let legacyNotesPending = false;
@@ -2146,6 +2150,7 @@ async function apiGetAll(){
   const data = await res.json();
   if(data && data.error==='auth') throw new AuthError(data.roster);
   if(data && data.backend>=3){ SERVER_ROLE = data.role || 'office'; SERVER_LOCKED = !!data.locked; ROSTER_ONLY = false; OPEN_JOBS = data.openJobs || null; }
+  if(data && data.revs && typeof data.revs==='object'){ PATCH_BACKEND = true; data.__revs = data.revs; }
   if(data && Array.isArray(data.notes)){
     NOTES_BACKEND = true;
     const byJob = new Map(), ids = new Set();
@@ -2369,7 +2374,10 @@ async function loadData(silent){
   if(!BACKEND_READY){ renderSetupScreen(); return; }
   if(!silent) setSyncing(true);
   try{
+    if(silent && saveBusy()) return;          // never refresh over a save that's running or waiting to retry
     const data = await apiGetAll();
+    if(silent && saveBusy()) return;          // a save started while we were loading: keep local changes
+    if(data.__revs) rowRev = { ...data.__revs };
     rememberServerCopy(data.jobs || []);
     jobs = extractTeamSettings(data.jobs || []);
     jobs.forEach(applyRemoved);
@@ -2425,6 +2433,7 @@ async function loadData(silent){
     setSyncing(false);
     if(!pinGateShown){ restorePinUser(); maybeShowPinGate(); }
     rememberLocalCopy();
+    restoreUnsavedBackup();
     if(autoChanged.length){ autoChanged.forEach(id=>localSnap.delete(id)); collAutoSave(); } // save the automatic step updates
     if(NOTES_BACKEND && legacyNotesPending && !subPreviewOnly() && !fieldData()){ legacyNotesPending = false; setTimeout(()=>saveJobs(), 1500); } // one-time move of notes to the FieldNotes tab
     applyUserMode();
@@ -2455,7 +2464,10 @@ function showSignedOut(rost){
 }
 setInterval(()=>{
   const anyModalOpen = document.querySelector('.overlay.active');
-  if(!anyModalOpen && BACKEND_READY) loadData(true);
+  if(!BACKEND_READY || anyModalOpen) return;
+  if(saveRunning || saveQueued || retryTimer) return;          // a save is in progress or waiting to retry
+  if(hasUnsaved()){ saveJobs(); return; }                       // something changed but wasn't saved yet: save it first
+  loadData(true);
 }, REFRESH_INTERVAL_MS);
 
 function renderSetupScreen(failed){
@@ -2533,7 +2545,7 @@ function mergeForSave(serverList){
     const changedHere = JSON.stringify(lj)!==localSnap.get(sj.id);
     const changedThere = JSON.stringify(sj)!==rawServerSnap.get(sj.id);
     if(!changedHere){ out.push(changedThere ? sj : lj); if(changedThere) pulledIn = true; }
-    else if(changedThere){ out.push(mergeJob(lj, sj)); pulledIn = true; }
+    else if(changedThere){ out.push(mergeConflict(lj, sj, rawServerSnap.get(sj.id))); pulledIn = true; }
     else out.push(lj);
     local.delete(sj.id);
   });
@@ -2568,17 +2580,164 @@ async function saveFieldChanges(successMsg){
     return false;
   }
 }
-async function saveJobs(successMsg){
-  if(fieldData()) return saveFieldChanges(successMsg);
+/* ---------- Saving, one at a time, never lost ----------
+   - Saves run one after another (a second save waits and then sends the latest).
+   - With Google script v3.6+, only the jobs that changed are sent, each with the
+     revision we last saw; if someone else saved that job meanwhile, the server
+     sends their copy back, we merge both and resend.
+   - If a save fails, the changes stay on this device (and in browser storage),
+     a banner says so, and it retries by itself. The 20-second refresh never
+     runs while anything is unsaved, so it can't wipe what someone typed. */
+let saveRunning = false, saveQueued = null, retryTimer = null, retryDelay = 0;
+function hasUnsaved(){
+  if(fieldData()) return false;
+  if(JSON.stringify(teamSettings)!==settingsSnap) return true;
+  for(const j of jobs){ if(JSON.stringify(j)!==localSnap.get(j.id)) return true; }
+  for(const id of localSnap.keys()){ if(!jobs.some(j=>j.id===id)) return true; }
+  return false;
+}
+function saveBusy(){ return saveRunning || !!saveQueued || !!retryTimer || hasUnsaved(); }
+function saveJobs(successMsg){
+  if(saveRunning){
+    // run once more when the current save finishes, with everything changed by then
+    if(!saveQueued){ saveQueued = { msgs: [], waiters: [] }; }
+    if(successMsg) saveQueued.msgs.push(successMsg);
+    return new Promise(res=>saveQueued.waiters.push(res));
+  }
+  return runSave(successMsg);
+}
+async function runSave(successMsg){
+  saveRunning = true;
+  if(retryTimer){ clearTimeout(retryTimer); retryTimer = null; }
+  let ok = false;
+  try{ ok = fieldData() ? await saveFieldChanges(successMsg) : await saveJobsNow(successMsg); }
+  finally{
+    saveRunning = false;
+    if(ok){ retryDelay = 0; hideUnsavedBanner(); clearUnsavedBackup(); }
+    else if(!fieldData()) scheduleRetry();
+    if(saveQueued){ const q = saveQueued; saveQueued = null; runSave(q.msgs.pop()).then(r=>q.waiters.forEach(w=>w(r))); }
+  }
+  return ok;
+}
+function scheduleRetry(){
+  writeUnsavedBackup();
+  retryDelay = Math.min(retryDelay ? retryDelay*2 : 5000, 60000);
+  showUnsavedBanner(retryDelay);
+  if(retryTimer) clearTimeout(retryTimer);
+  retryTimer = setTimeout(()=>{ retryTimer = null; if(hasUnsaved()) saveJobs('Saved \u2014 your changes went through'); else { hideUnsavedBanner(); retryDelay = 0; } }, retryDelay);
+}
+function retrySaveNow(){ if(retryTimer){ clearTimeout(retryTimer); retryTimer = null; } saveJobs('Saved \u2014 your changes went through'); }
+function showUnsavedBanner(ms){
+  let b = document.getElementById('unsavedBanner');
+  if(!b){ b = document.createElement('div'); b.id = 'unsavedBanner'; document.body.appendChild(b); }
+  const why = /too large/i.test(lastSaveError) ? lastSaveError.replace(/^backend:\s*(Error:\s*)?/,'') : 'Couldn\u2019t reach the Google Sheet.';
+  b.innerHTML = `<span>&#9888; <b>Changes not saved yet.</b> ${escapeHtml(why)} They\u2019re kept on this device and will retry in ${Math.round(ms/1000)}s &mdash; don\u2019t re-enter them.</span><button onclick="retrySaveNow()">Retry now</button>`;
+}
+function hideUnsavedBanner(){ const b = document.getElementById('unsavedBanner'); if(b) b.remove(); }
+// backup of unsaved jobs in this browser, in case the page is closed before a retry works
+function writeUnsavedBackup(){
+  try{
+    const dirty = jobs.filter(j=>JSON.stringify(j)!==localSnap.get(j.id));
+    if(dirty.length) localStorage.setItem('vodaUnsavedJobs', JSON.stringify({ at: new Date().toISOString(), user: pinUser||'', jobs: dirty }));
+  }catch(e){}
+}
+function clearUnsavedBackup(){ try{ localStorage.removeItem('vodaUnsavedJobs'); }catch(e){} }
+function restoreUnsavedBackup(){
+  if(fieldData()) return;
+  let b = null; try{ b = JSON.parse(localStorage.getItem('vodaUnsavedJobs')||'null'); }catch(e){}
+  if(!b || !Array.isArray(b.jobs) || !b.jobs.length) return;
+  let n = 0;
+  b.jobs.forEach(uj=>{ const i = jobs.findIndex(j=>j.id===uj.id); if(i>=0){ jobs[i] = mergeJob(uj, jobs[i]); n++; } else if(!rawServerSnap.has(uj.id)){ jobs.push(uj); n++; } });
+  if(n){ showToast(`Found ${n} unsaved change${n>1?'s':''} from before \u2014 saving now`); setTimeout(()=>saveJobs('Earlier changes saved'), 800); }
+  else clearUnsavedBackup();
+}
+window.addEventListener('beforeunload', e=>{ if(fieldData()) return; if(hasUnsaved()) writeUnsavedBackup(); if(saveRunning || saveQueued || retryTimer){ e.preventDefault(); e.returnValue = ''; } });
+/* Three-way merge for a save conflict: base = the copy we last got from the
+   server, mine = this device's copy, theirs = what's on the server now.
+   Whatever only one side changed wins; where both changed the same thing,
+   lists of items (line items, payments, logs...) are combined by id and plain
+   values keep this device's latest entry. */
+function sameJ(a,b){ return JSON.stringify(a)===JSON.stringify(b); }
+function merge3(base, mine, theirs){
+  if(sameJ(mine, base)) return theirs === undefined ? mine : JSON.parse(JSON.stringify(theirs));
+  if(sameJ(theirs, base) || theirs === undefined) return mine;
+  if(sameJ(mine, theirs)) return mine;
+  const isObj = v => v && typeof v==='object' && !Array.isArray(v);
+  const idList = v => Array.isArray(v) && v.every(x=>x && typeof x==='object' && x.id);
+  if(idList(mine) && idList(theirs) && (base===undefined || idList(base))){
+    const B = new Map((base||[]).map(x=>[x.id,x])), T = new Map(theirs.map(x=>[x.id,x])), M = new Map(mine.map(x=>[x.id,x]));
+    const out = [];
+    mine.forEach(x=>{ if(T.has(x.id)) out.push(merge3(B.get(x.id), x, T.get(x.id))); else if(!B.has(x.id)) out.push(x); /* else they deleted it */ else if(!sameJ(x, B.get(x.id))) out.push(x); });
+    theirs.forEach(x=>{ if(!M.has(x.id) && !B.has(x.id)) out.push(x); /* new from them; if it was in base and I removed it, keep it removed */ });
+    return out;
+  }
+  if(isObj(mine) && isObj(theirs)){
+    const b = isObj(base) ? base : {}, out = {};
+    new Set([...Object.keys(mine), ...Object.keys(theirs)]).forEach(k=>{ const v = merge3(b[k], mine[k], theirs[k]); if(v !== undefined) out[k] = v; });
+    return out;
+  }
+  return mine;
+}
+function mergeConflict(mine, theirs, baseJson){
+  let base; try{ base = baseJson ? JSON.parse(baseJson) : undefined; }catch(e){ base = undefined; }
+  const keepNotes = { subLog: mine.subLog, mitLog: mine.mitLog };
+  const b = base ? stripNotes(base) : undefined, m = stripNotes(mine);
+  const out = base ? merge3(b, m, theirs) : mergeJob(m, theirs);
+  if(keepNotes.subLog) out.subLog = keepNotes.subLog;
+  if(keepNotes.mitLog) out.mitLog = keepNotes.mitLog;
+  return out;
+}
+// v3.6 script: send only what changed
+async function saveJobsPatchNow(successMsg){
+  setSyncing(true);
+  try{
+    if(NOTES_BACKEND) await saveChangedNotes(jobs);
+    for(let attempt=0; attempt<3; attempt++){
+      const upsert = [], remove = [];
+      jobs.forEach(j=>{ if(JSON.stringify(j)!==localSnap.get(j.id)) upsert.push({ job: stripNotes(j), base: rowRev[j.id] !== undefined ? rowRev[j.id] : '' }); });
+      localSnap.forEach((v,id)=>{ if(!jobs.some(j=>j.id===id)) remove.push(id); });
+      if(JSON.stringify(teamSettings)!==settingsSnap) upsert.push({ job: settingsRecord(), base: rowRev[SETTINGS_ID] !== undefined ? rowRev[SETTINGS_ID] : '' });
+      if(!upsert.length && !remove.length) break;
+      const sentJson = new Map(upsert.map(u=>[u.job.id, JSON.stringify(u.job.id===SETTINGS_ID ? u.job : jobs.find(j=>j.id===u.job.id))]));
+      const out = await apiPost('saveJobsPatch', { upsert, remove });
+      Object.entries(out.revs||{}).forEach(([id,rev])=>{ rowRev[id] = rev; });
+      remove.forEach(id=>{ localSnap.delete(id); delete rowRev[id]; });
+      // jobs that went through: mark saved as they were sent (later edits stay unsaved)
+      Object.keys(out.revs||{}).forEach(id=>{ if(id===SETTINGS_ID) settingsSnap = JSON.stringify(teamSettings); else if(sentJson.has(id)){ localSnap.set(id, sentJson.get(id)); rawServerSnap.set(id, sentJson.get(id)); } });
+      const conflicts = out.conflicts || [];
+      if(!conflicts.length) break;
+      // someone else saved these jobs meanwhile: merge their copy with ours, then resend
+      conflicts.forEach(c=>{
+        rowRev[c.id] = c.rev;
+        if(c.id===SETTINGS_ID){ if(c.job && c.job.settings){ teamSettings = { ...c.job.settings, ...teamSettings, members: { ...(c.job.settings.members||{}), ...(teamSettings.members||{}) } }; } return; }
+        const i = jobs.findIndex(j=>j.id===c.id); if(i<0 || !c.job) return;
+        jobs[i] = mergeConflict(jobs[i], c.job, rawServerSnap.get(c.id));
+        rawServerSnap.set(c.id, JSON.stringify({ ...c.job, ...(jobs[i].subLog ? { subLog: jobs[i].subLog } : {}), ...(jobs[i].mitLog ? { mitLog: jobs[i].mitLog } : {}) }));
+      });
+      if(attempt===2) throw new Error('Someone else kept changing the same job \u2014 try again');
+    }
+    setSyncing(false);
+    if(successMsg) showToast(successMsg);
+    return true;
+  }catch(e){
+    console.error('save (patch) failed', e); setSyncing(false, true); lastSaveError = (e && e.message) || String(e);
+    showToast(/too large/i.test(lastSaveError) ? '\u26A0 Not saved \u2014 ' + lastSaveError.replace(/^backend:\s*(Error:\s*)?/,'') : '\u26A0 Not saved yet \u2014 it will retry by itself', true);
+    return false;
+  }
+}
+async function saveJobsNow(successMsg){
+  if(PATCH_BACKEND) return saveJobsPatchNow(successMsg);
   setSyncing(true);
   try{
     let payload = jobs, pulledIn = false;
+    const beforeMerge = new Map(jobs.map(j=>[j.id, JSON.stringify(j)]));
     try{
       const data = await apiGetAll();
       const merged = mergeForSave(data.jobs || []);
       payload = merged.list; pulledIn = merged.pulledIn;
     }catch(e){ console.warn('could not refresh before saving; saving this copy', e); }
     const toSend = [...payload, settingsRecord()];
+    const sentSnap = new Map(payload.map(j=>[j.id, JSON.stringify(j)])), sentSettings = JSON.stringify(teamSettings);
     if(NOTES_BACKEND){
       await saveChangedNotes(payload);           // notes first, one row each
       const slim = toSend.map(stripNotes);
@@ -2588,21 +2747,31 @@ async function saveJobs(successMsg){
     } else {
       await apiPost('saveJobs', toSend);
     }
-    rememberServerCopy(toSend);
+    rawServerSnap = new Map(sentSnap); // the server now has exactly what was sent (captured before sending; later edits don't count)
     if(pulledIn){
       // other people's changes came in: use the merged list from now on
       const keep = new Map(jobs.map(j=>[j.id, j]));
-      jobs = payload.map(j=> (keep.get(j.id) && JSON.stringify(keep.get(j.id))===JSON.stringify(j)) ? keep.get(j.id) : j);
-      setTimeout(()=>loadData(true), 300); // refresh screens with everyone's latest
+      const inPayload = new Set(payload.map(j=>j.id));
+      jobs = payload.map(pj=>{
+        const cur = keep.get(pj.id); if(!cur) return pj;
+        const curJ = JSON.stringify(cur);
+        if(curJ===JSON.stringify(pj)) return cur;
+        if(curJ===beforeMerge.get(pj.id)) return pj;                       // not touched during the save: take the merged copy
+        const base = beforeMerge.get(pj.id);                               // edited while saving: keep those edits too
+        return base ? merge3(JSON.parse(base), cur, pj) : cur;
+      }).concat(jobs.filter(j=>!inPayload.has(j.id) && !beforeMerge.has(j.id))); // jobs added while saving
+      setTimeout(()=>{ if(!saveBusy()) loadData(true); }, 300); // refresh screens with everyone's latest
     }
-    rememberLocalCopy();
+    // saved = exactly what was sent; anything typed after that stays "unsaved" and goes in the next save
+    localSnap = sentSnap; settingsSnap = sentSettings;
+    noteLocalSnap = new Map(); payload.forEach(j=>jobNotes(j).forEach(n=>{ if(n && n.id) noteLocalSnap.set(n.id, JSON.stringify(n)); }));
     setSyncing(false);
     if(successMsg) showToast(successMsg);
     return true;
   }
   catch(e){
     console.error('save jobs failed', e); setSyncing(false, true); lastSaveError = (e && e.message) || String(e);
-    showToast(/too large/i.test(lastSaveError) ? '\u26A0 Not saved \u2014 ' + lastSaveError.replace(/^backend:\s*(Error:\s*)?/,'') : '\u26A0 Not saved \u2014 check your connection and try again', true);
+    showToast(/too large/i.test(lastSaveError) ? '\u26A0 Not saved \u2014 ' + lastSaveError.replace(/^backend:\s*(Error:\s*)?/,'') : '\u26A0 Not saved yet \u2014 it will retry by itself', true);
     return false;
   }
 }
