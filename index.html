@@ -409,6 +409,7 @@ nav.bottom .navbtn.scanbtn{color:var(--navy);}
 .chip-sm{display:inline-block;font-size:10px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--gray-bg);color:var(--muted);}
 .chip-mit{background:#E6F7FA;color:#0090AD;}
 .chip-recon{background:#EFEAFB;color:#6C4FD1;}
+.chip-cont{background:#FFF1E0;color:#B8620B;}
 .chip-abate{background:var(--amber-bg);color:var(--amber);}
 .chip-lost{background:var(--red-bg);color:var(--red);}
 .chip-landed{background:#E7F6EC;color:#1F9254;}
@@ -918,11 +919,12 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover{ background:rgba(15,
 
     <!-- HOME -->
     <div class="view active" id="view-home">
-      <button class="mr-launch" onclick="openMorningReport()"><span>&#9728;&#65039;</span><div><b>Morning Report</b><div>Today's to-do list: field flags, mitigation to schedule, collections to chase, recon schedule</div></div><span class="mr-go">Open &rarr;</span></button>
+      <button class="mr-launch" onclick="openMorningReport()"><span>&#9728;&#65039;</span><div><b>Morning Report</b><div>Today's to-do list: field flags, mitigation to schedule, collections to chase, recon schedule, contents in storage</div></div><span class="mr-go">Open &rarr;</span></button>
       <div id="homeSubToday"></div>
       <div class="kpi-strip" style="margin-bottom:6px;">
         <div class="stat-card-light"><div class="n" id="kpiMitPipeline">0</div><div class="l">Mitigation pipeline</div></div>
         <div class="stat-card-light"><div class="n" id="kpiReconPipeline">0</div><div class="l">Reconstruction pipeline</div></div>
+        <div class="stat-card-light"><div class="n" id="kpiContPipeline">0</div><div class="l">Contents pipeline</div></div>
         <div class="stat-card-light"><div class="n" id="kpiActiveJobs">0</div><div class="l">Active jobs</div></div>
         <div class="stat-card-light" onclick="goToJobs('AwaitingPayment')" style="cursor:pointer;"><div class="n" id="kpiAwaitingPay">0</div><div class="l">Awaiting payment</div></div>
         <div class="stat-card-light alert" id="kpiOwedCard" onclick="switchView('collections')" style="cursor:pointer;"><div class="n" id="kpiOwed">$0</div><div class="l">Accounts Receivable</div></div>
@@ -979,6 +981,7 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover{ background:rgba(15,
       <div class="seg" style="margin-bottom:10px;" id="jobsTabSeg">
         <button class="active" data-tab="Mitigation" onclick="setJobsTab('Mitigation')">Mitigation</button>
         <button data-tab="Reconstruction" onclick="setJobsTab('Reconstruction')">Recon</button>
+        <button data-tab="Contents" onclick="setJobsTab('Contents')">Contents</button>
         <button data-tab="Collections" onclick="setJobsTab('Collections')">Collections</button>
         <button data-tab="All" onclick="setJobsTab('All')">All</button>
       </div>
@@ -1067,7 +1070,7 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover{ background:rgba(15,
       <div data-report="phasestatus">
         <div class="section-title" style="display:flex;align-items:center;justify-content:space-between;">
           <span>Daily phase status &mdash; open jobs</span>
-          <button class="export-btn" style="background:var(--gray-bg);color:var(--muted);" onclick="setPhaseStatusType(phaseStatusType==='Mitigation'?'Reconstruction':'Mitigation')" id="phaseStatusToggle">Mitigation</button>
+          <button class="export-btn" style="background:var(--gray-bg);color:var(--muted);" onclick="setPhaseStatusType(SCOPE_TYPES[(SCOPE_TYPES.indexOf(phaseStatusType)+1)%SCOPE_TYPES.length])" id="phaseStatusToggle" title="Tap to switch: Mitigation → Reconstruction → Contents">Mitigation</button>
         </div>
         <div class="hint" style="margin-bottom:10px;">Covers every job still in Pipeline or already Active. Any job missing its estimate is redlined and sorted to the top, above everything else — no estimate, no way to land it. Estimates sent out to Micon Consulting come off the redline and are listed at the bottom.</div>
         <div id="reportPhaseStatusCombined"></div>
@@ -1165,7 +1168,7 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover{ background:rgba(15,
           Print
         </button>
       </div>
-      <div class="hint" style="margin-bottom:10px;">Every job, one row each, newest first. Billed &amp; Paid are totaled across both scopes; the last three columns are specific to the Reconstruction contractor.</div>
+      <div class="hint" style="margin-bottom:10px;">Every job, one row each, newest first. Billed &amp; Paid are totaled across all scopes (Mitigation, Reconstruction, Contents); the last three columns are specific to the Reconstruction contractor.</div>
       <input id="allJobsSearch" placeholder="Search by customer name…" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid var(--line);border-radius:10px;font-size:13px;margin-bottom:12px;" oninput="renderAllJobsReport()">
       <div style="overflow-x:auto;-webkit-overflow-scrolling:touch;">
         <table id="allJobsTable" style="border-collapse:collapse;width:100%;min-width:920px;font-size:12px;">
@@ -1236,6 +1239,7 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover{ background:rgba(15,
     <select id="njScope">
       <option value="Mitigation">Mitigation (most jobs start here)</option>
       <option value="Reconstruction">Reconstruction only (rare, no mitigation)</option>
+      <option value="Contents">Contents only (pack-out / storage, no mitigation)</option>
     </select>
   </div>
   <div class="field"><label>Notes</label><textarea id="njNotes" rows="2" placeholder="Optional"></textarea></div>
@@ -1450,6 +1454,7 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover{ background:rgba(15,
     <div class="seg" id="crScopeSeg">
       <button data-scope="Mitigation" onclick="setCrScope('Mitigation', this)">Mitigation</button>
       <button data-scope="Reconstruction" onclick="setCrScope('Reconstruction', this)">Reconstruction</button>
+      <button data-scope="Contents" onclick="setCrScope('Contents', this)">Contents</button>
       <button class="active" data-scope="Combined" onclick="setCrScope('Combined', this)">Combined</button>
     </div>
   </div>
@@ -1687,7 +1692,7 @@ const CONFIG = {
 };
 const BACKEND_READY = CONFIG.API_URL && CONFIG.API_URL.indexOf('REPLACE_WITH') !== 0;
 const REFRESH_INTERVAL_MS = 20000;
-const APP_VERSION = 'Dec 1, 2026 \u00b7 7:30 PM';
+const APP_VERSION = 'Dec 5, 2026 \u00b7 9:00 AM';
 
 /* Cross-app link to the Equipment Tracker's own Google Sheets backend (a
    different Sheet, different Apps Script deployment). When a Mitigation
@@ -1720,9 +1725,28 @@ const PAYMENT_TERMS = ["Due on Receipt","Net 15","Net 30","Net 45","Net 60"];
 const TERMS_DAYS = { 'Due on Receipt':0, 'Net 15':15, 'Net 30':30, 'Net 45':45, 'Net 60':60 };
 const LOSS_REASONS = ["Lost to Competitor","Bogus Lead","No Damage Found","No Response","Turned Down / Self-Repair","Denied by Insurance","Canceled Before Arrival","Other"];
 const LINE_TYPES = {
-  Mitigation: ["Water","Mold","Bio/Biohazard","Fire/Smoke","Odor Removal","Pack Out","Pack Back","Storage","Misc"],
-  Reconstruction: ["Reconstruction","Repair","Supplement","Misc"]
+  Mitigation: ["Water","Mold","Bio/Biohazard","Fire/Smoke","Odor Removal","Misc"], // Pack Out / Pack Back / Storage now go on the Contents side
+  Reconstruction: ["Reconstruction","Repair","Supplement","Misc"],
+  Contents: ["Pack Out","Pack Back","Storage","Contents Cleaning","Misc"]
 };
+/* The job's sides. Contents (pack-out / storage / pack-back) is a side of
+   its own, stored as scopes.contents — the same shape as mitigation and
+   reconstruction (line items, payments, phases, collections). */
+const SCOPE_DEFS = [
+  { key:'mitigation',     type:'Mitigation',     short:'MIT',   chip:'chip-mit'   },
+  { key:'reconstruction', type:'Reconstruction', short:'RECON', chip:'chip-recon' },
+  { key:'contents',       type:'Contents',       short:'CONT',  chip:'chip-cont'  }
+];
+const SCOPE_KEYS = SCOPE_DEFS.map(d=>d.key);
+const SCOPE_TYPES = SCOPE_DEFS.map(d=>d.type);
+const SCOPE_KT = SCOPE_DEFS.map(d=>[d.key, d.type]);
+function scopeKeyOf(type){ const d = SCOPE_DEFS.find(x=>x.type===type); return d ? d.key : 'reconstruction'; }
+function scopeTypeOf(key){ const d = SCOPE_DEFS.find(x=>x.key===key); return d ? d.type : 'Reconstruction'; }
+function scopeChip(type){ const d = SCOPE_DEFS.find(x=>x.type===type || x.key===type); return d ? d.chip : 'chip-recon'; }
+function scopeShort(type){ const d = SCOPE_DEFS.find(x=>x.type===type || x.key===type); return d ? d.short : 'RECON'; }
+function isScopeType(t){ return SCOPE_TYPES.includes(t); }
+function jobScopeList(job){ return SCOPE_DEFS.filter(d=>job && job.scopes && job.scopes[d.key]).map(d=>({ key:d.key, type:d.type, sc:job.scopes[d.key] })); }
+function anyScopeStatus(job, st){ return SCOPE_KEYS.some(k=>scopeStatus(job.scopes[k])===st); }
 const PHASES = {
   Mitigation: [
     {key:'workAuth', label:'Work Auth'},
@@ -1743,9 +1767,20 @@ const PHASES = {
     {key:'finalPayment', label:'Final Payment'},
     {key:'certOfSatisfaction', label:'Certificate of Satisfaction'},
     {key:'fiveStarReview', label:'5-Star Review'}
+  ],
+  Contents: [
+    {key:'workAuth', label:'Work Auth'},
+    {key:'packOut', label:'Pack-Out'},
+    {key:'inventoryReport', label:'Inventory / Photo Report'},
+    {key:'inStorage', label:'In Storage'},
+    {key:'contentsEstimate', label:'Contents Estimate'},
+    {key:'packBack', label:'Pack-Back'},
+    {key:'certOfSatisfaction', label:'Certificate of Satisfaction'},
+    {key:'billingDate', label:'Invoice with Full Packet', hint:'Invoice, contents estimate, inventory &amp; photo report sent to the adjuster or customer'}
   ]
 };
 function getEffectivePhases(job, type){
+  if(type==='Contents') return PHASES.Contents;
   if(type==='Mitigation'){
     const reconActive = job.scopes.reconstruction && job.scopes.reconstruction.active;
     return [...PHASES.Mitigation, ...(reconActive ? [] : [{key:'fiveStarReviewMit', label:'5-Star Review Request'}])];
@@ -1803,7 +1838,7 @@ let currentView = 'home';
 let jobsStatusFilter = 'All';
 let jobsTypeFilter = 'Mitigation';
 let currentJobId = null;
-let currentScopeType = null; // 'Mitigation' | 'Reconstruction' — scope currently open in Job Detail actions
+let currentScopeType = null; // 'Mitigation' | 'Reconstruction' | 'Contents' — scope currently open in Job Detail actions
 let currentContractorId = null; // which contractor a payment/action modal applies to
 let editingLineItemId = null;
 let pendingLostScope = null; // {jobId, scopeType}
@@ -1988,7 +2023,7 @@ function scopeStatus(scope){
   if(scope.probability <= 0) return 'Lost';
   return 'Pipeline';
 }
-const ROYALTY_RATE = { Mitigation: 0.07, Reconstruction: 0.04 };
+const ROYALTY_RATE = { Mitigation: 0.07, Reconstruction: 0.04, Contents: 0.07 };
 // Asbestos abatement is subbed out; the abatement company pays Voda a
 // finder's fee on their FINAL bill. Company and % can be changed per job.
 const DEFAULT_ABATEMENT_COMPANY = 'Desert Valley Abatement';
@@ -2067,10 +2102,10 @@ function scopeTotals(scope, type){
 }
 function getJob(id){ return jobs.find(j=>j.id===id); }
 function getScope(job, type){
-  return type==='Mitigation' ? job.scopes.mitigation : job.scopes.reconstruction;
+  return job.scopes[scopeKeyOf(type)] || null;
 }
 function setScope(job, type, scope){
-  if(type==='Mitigation') job.scopes.mitigation = scope; else job.scopes.reconstruction = scope;
+  job.scopes[scopeKeyOf(type)] = scope;
 }
 // Latest billedDate among line items that actually carry a billed amount —
 // a scope's overall "billed" anchor, since different line items (Water,
@@ -2394,7 +2429,7 @@ async function loadData(silent){
         j.mitigationNA = true;
       }
       if(j.workComplete===undefined){ j.workComplete = false; j.workCompleteAt = null; }
-      ['mitigation','reconstruction'].forEach(k=>{
+      SCOPE_KEYS.forEach(k=>{
         const sc = j.scopes && j.scopes[k];
         if(sc && sc.probability>=100 && !sc.landedAt){
           sc.landedAt = j.updatedAt || j.createdAt || todayStr();
@@ -2428,6 +2463,7 @@ async function loadData(silent){
       let ch = false;
       if(j.scopes.mitigation){ syncCollFromJob(j, j.scopes.mitigation, 'Mitigation'); if(collAutoUpdate(j, j.scopes.mitigation, 'Mitigation')) ch = true; }
       if(j.scopes.reconstruction){ syncCollFromJob(j, j.scopes.reconstruction, 'Reconstruction'); if(collAutoUpdate(j, j.scopes.reconstruction, 'Reconstruction')) ch = true; }
+      if(j.scopes.contents){ syncCollFromJob(j, j.scopes.contents, 'Contents'); if(collAutoUpdate(j, j.scopes.contents, 'Contents')) ch = true; }
       if(ch){ j.updatedAt = new Date().toISOString(); autoChanged.push(j.id); }
     });
     setSyncing(false);
@@ -2526,7 +2562,7 @@ function mergeJob(mine, theirs){
   if(!m.finalWalk && theirs.finalWalk) m.finalWalk = theirs.finalWalk;
   // keep their "office handled" marks on sub updates
   ['subLog','mitLog'].forEach(k=>(m[k]||[]).forEach(u=>{ const t = (theirs[k]||[]).find(x=>x.id===u.id); if(t && t.handled && !u.handled) u.handled = t.handled; }));
-  ['mitigation','reconstruction'].forEach(k=>{
+  SCOPE_KEYS.forEach(k=>{
     const a = m.scopes && m.scopes[k], b = theirs.scopes && theirs.scopes[k];
     if(!a || !b) return;
     a.payments = unionById(a.payments, b.payments);
@@ -2831,18 +2867,17 @@ function renderHome(){
   renderHomeSubToday();
   const mitPipeline = visibleJobs().filter(j=>scopeStatus(j.scopes.mitigation)==='Pipeline');
   const reconPipeline = visibleJobs().filter(j=>scopeStatus(j.scopes.reconstruction)==='Pipeline');
+  const contPipeline = visibleJobs().filter(j=>scopeStatus(j.scopes.contents)==='Pipeline');
   const activeJobs = visibleJobs().filter(j=>
-    !j.completed && !j.workComplete &&
-    (scopeStatus(j.scopes.mitigation)==='Landed' || scopeStatus(j.scopes.reconstruction)==='Landed')
+    !j.completed && !j.workComplete && anyScopeStatus(j, 'Landed')
   );
   const awaitingPaymentJobs = visibleJobs().filter(j=>
-    !j.completed && !!j.workComplete &&
-    (scopeStatus(j.scopes.mitigation)==='Landed' || scopeStatus(j.scopes.reconstruction)==='Landed')
+    !j.completed && !!j.workComplete && anyScopeStatus(j, 'Landed')
   );
 
   let owed = 0;
   visibleJobs().forEach(j=>{
-    ['mitigation','reconstruction'].forEach(k=>{
+    SCOPE_KEYS.forEach(k=>{
       const sc = j.scopes[k];
       if(sc && scopeStatus(sc)==='Landed'){ owed += scopeTotals(sc).owed; }
     });
@@ -2850,6 +2885,7 @@ function renderHome(){
 
   document.getElementById('kpiMitPipeline').textContent = mitPipeline.length;
   document.getElementById('kpiReconPipeline').textContent = reconPipeline.length;
+  document.getElementById('kpiContPipeline').textContent = contPipeline.length;
   document.getElementById('kpiActiveJobs').textContent = activeJobs.length;
   document.getElementById('kpiAwaitingPay').textContent = awaitingPaymentJobs.length;
   document.getElementById('kpiOwed').textContent = fmtMoney(owed);
@@ -2857,12 +2893,12 @@ function renderHome(){
   // Needs attention: landed jobs with money owed > 0, or pipeline jobs stale 14+ days
   const attn = [];
   visibleJobs().forEach(j=>{
-    ['mitigation','reconstruction'].forEach(k=>{
+    SCOPE_KEYS.forEach(k=>{
       const sc = j.scopes[k];
       if(!sc) return;
       if(scopeStatus(sc)==='Landed'){
-        const t = scopeTotals(sc, k==='mitigation'?'Mitigation':'Reconstruction');
-        if(t.owed > 0) attn.push({job:j, type:k==='mitigation'?'Mitigation':'Reconstruction', msg:`${fmtMoney(t.owed)} still owed`});
+        const t = scopeTotals(sc, scopeTypeOf(k));
+        if(t.owed > 0) attn.push({job:j, type:scopeTypeOf(k), msg:`${fmtMoney(t.owed)} still owed`});
       }
     });
   });
@@ -2874,7 +2910,7 @@ function renderHome(){
       <div class="job-card" onclick="openJobDetail('${a.job.id}')">
         <div class="top">
           <div class="nm">${a.job.customerName}</div>
-          <span class="chip-sm ${a.type==='Mitigation'?'chip-mit':'chip-recon'}">${a.type}</span>
+          <span class="chip-sm ${scopeChip(a.type)}">${a.type}</span>
         </div>
         <div class="sub">${a.msg}</div>
       </div>`).join('');
@@ -2889,14 +2925,14 @@ function renderCollections(){
 
   const rows = [];
   visibleJobs().forEach(j=>{
-    ['mitigation','reconstruction'].forEach(k=>{
+    SCOPE_KEYS.forEach(k=>{
       const sc = j.scopes[k];
       if(!sc || scopeStatus(sc)!=='Landed') return;
-      const t = scopeTotals(sc, k==='mitigation'?'Mitigation':'Reconstruction');
+      const t = scopeTotals(sc, scopeTypeOf(k));
       if(t.owed<=0) return;
       const dueDate = scopeDueDate(sc);
       const daysOverdue = dueDate ? Math.floor((new Date(todayStr()) - new Date(dueDate)) / 86400000) : null;
-      rows.push({ job:j, type: k==='mitigation'?'Mitigation':'Reconstruction', owed: t.owed, terms: sc.paymentTerms||'Due on Receipt', dueDate, daysOverdue });
+      rows.push({ job:j, type: scopeTypeOf(k), owed: t.owed, terms: sc.paymentTerms||'Due on Receipt', dueDate, daysOverdue });
     });
   });
 
@@ -2926,7 +2962,7 @@ function renderCollections(){
       : `${r.daysOverdue}d overdue &middot; due ${fmtDate(r.dueDate)}`;
     return `<div class="job-card" style="border-left:4px solid ${color};" onclick="openJobDetail('${r.job.id}')">
       <div class="top">
-        <div class="nm">${r.job.customerName} <span class="chip-sm ${r.type==='Mitigation'?'chip-mit':'chip-recon'}">${r.type}</span></div>
+        <div class="nm">${r.job.customerName} <span class="chip-sm ${scopeChip(r.type)}">${r.type}</span></div>
         <div class="amt" style="color:${color};">${fmtMoney(r.owed)}</div>
       </div>
       <div class="sub">${r.terms} &middot; ${statusText}</div>
@@ -2942,13 +2978,13 @@ function goToMorningReport(){
 }
 function goToJobs(status){
   switchView('jobs');
-  if(jobsTab!=='Mitigation' && jobsTab!=='Reconstruction') setJobsTab('Mitigation');
+  if(!isScopeType(jobsTab)) setJobsTab('Mitigation');
   setJobsStatus(status);
 }
 function setJobsStatus(status){
   jobsStatusFilter = status;
   const sel = document.getElementById('jobsStatusSelect'); if(sel) sel.value = status;
-  document.getElementById('completedReportBtn').style.display = (status==='Completed' && (jobsTab==='Mitigation'||jobsTab==='Reconstruction')) ? 'flex' : 'none';
+  document.getElementById('completedReportBtn').style.display = (status==='Completed' && isScopeType(jobsTab)) ? 'flex' : 'none';
   updatePrintTitle('jobs');
   renderJobsList();
 }
@@ -2991,21 +3027,16 @@ function setCrRangeCustom(){
 // mitigation scope) so it's correctly excluded rather than counted as a zero.
 const CR_CATS = ['totalEstimated','totalBilled','costOfContractors','costOfLead','materialsCost','laborCost','miscCost','royaltyFee','abatementFee','profit'];
 function completedReportEntryTotals(job, scopeMode){
-  const mit = job.scopes.mitigation, recon = job.scopes.reconstruction;
-  if(scopeMode==='Mitigation'){
-    if(!mit) return null;
-    return scopeTotals(mit, 'Mitigation');
+  if(isScopeType(scopeMode)){
+    const sc = getScope(job, scopeMode);
+    return sc ? scopeTotals(sc, scopeMode) : null;
   }
-  if(scopeMode==='Reconstruction'){
-    if(!recon) return null;
-    return scopeTotals(recon, 'Reconstruction');
-  }
-  // Combined
-  if(!mit && !recon) return null;
-  const tm = mit ? scopeTotals(mit, 'Mitigation') : null;
-  const tr = recon ? scopeTotals(recon, 'Reconstruction') : null;
+  // Combined: every side on the job
+  const list = jobScopeList(job);
+  if(!list.length) return null;
+  const tots = list.map(x=>scopeTotals(x.sc, x.type));
   const combined = {};
-  CR_CATS.forEach(c=> combined[c] = (tm?tm[c]:0) + (tr?tr[c]:0) );
+  CR_CATS.forEach(c=> combined[c] = tots.reduce((s,t)=>s+(t[c]||0),0) );
   combined.profitMarginPct = (combined.totalBilled + combined.abatementFee) ? (combined.profit/(combined.totalBilled + combined.abatementFee)*100) : 0;
   return combined;
 }
@@ -3035,7 +3066,7 @@ function renderCompletedReport(){
   const totalPct = (sums.totalBilled + sums.abatementFee) ? (sums.profit/(sums.totalBilled + sums.abatementFee)*100) : 0;
   const avgPct = count ? (pctSum/count) : 0;
 
-  const scopeNote = crScope==='Combined' ? 'Mitigation + Reconstruction combined per job' : crScope+' scope only';
+  const scopeNote = crScope==='Combined' ? 'All sides combined per job (Mitigation + Reconstruction + Contents)' : crScope+' scope only';
   summaryEl.textContent = `${count} job${count!==1?'s':''} included (of ${completedJobs.length} completed job${completedJobs.length!==1?'s':''} matching filters) — ${scopeNote}.`;
 
   if(count===0){
@@ -3118,7 +3149,7 @@ function renderJobsList(){
   }
 
   if(jobsStatusFilter==='All'){
-    const tkey = jobsTypeFilter==='Mitigation' ? 'mitigation' : 'reconstruction';
+    const tkey = scopeKeyOf(jobsTypeFilter);
     let all = visibleJobs().filter(j=>j.scopes[tkey]).filter(passesJobFilters).slice().sort((a,b)=>(b.dateReceived||'').localeCompare(a.dateReceived||''));
     if(q) all = all.filter(j=>j.customerName.toLowerCase().includes(q));
     if(all.length===0){
@@ -3131,9 +3162,9 @@ function renderJobsList(){
         const sc = j.scopes[k];
         const st = scopeStatus(sc);
         if(!st) return;
-        const label = k==='mitigation'?'Mitigation':'Reconstruction';
+        const label = scopeTypeOf(k);
         const display = (st==='Landed' && j.completed) ? 'Completed' : st;
-        const cls = st==='Landed' ? (j.completed?'chip-sm':'chip-landed') : st==='Lost'?'chip-lost':(k==='mitigation'?'chip-mit':'chip-recon');
+        const cls = st==='Landed' ? (j.completed?'chip-sm':'chip-landed') : st==='Lost'?'chip-lost':scopeChip(k);
         chips.push(`<span class="chip-sm ${cls}">${label} &middot; ${display}</span>`);
       });
       return `<div class="job-card" onclick="openJobDetail('${j.id}')">
@@ -3149,7 +3180,7 @@ function renderJobsList(){
     return;
   }
 
-  const key = jobsTypeFilter==='Mitigation' ? 'mitigation' : 'reconstruction';
+  const key = scopeKeyOf(jobsTypeFilter);
 
   if(jobsStatusFilter==='Pipeline'){
     let list = visibleJobs()
@@ -3264,10 +3295,13 @@ async function confirmNewJob(){
     completed: false, completedAt: null,
     workComplete: false, workCompleteAt: null,
     mitigationNA: false,
-    scopes: { mitigation: null, reconstruction: null }
+    scopes: { mitigation: null, reconstruction: null, contents: null }
   };
   if(scopeType==='Mitigation'){
     job.scopes.mitigation = newScope(job.dateReceived);
+  } else if(scopeType==='Contents'){
+    job.scopes.contents = newScope(job.dateReceived);
+    job.mitigationNA = true;
   } else {
     job.scopes.reconstruction = newScope(job.dateReceived);
     job.mitigationNA = true;
@@ -3375,6 +3409,7 @@ function generateJobReportHtml(job){
   const scopes = [];
   if(job.scopes.mitigation) scopes.push({ type:'Mitigation', sc: job.scopes.mitigation });
   if(job.scopes.reconstruction) scopes.push({ type:'Reconstruction', sc: job.scopes.reconstruction });
+  if(job.scopes.contents) scopes.push({ type:'Contents', sc: job.scopes.contents });
 
   const overallStatus = job.completed
     ? `Completed ${fmtDate(dateOnly(job.completedAt))}`
@@ -3406,7 +3441,7 @@ function generateJobReportHtml(job){
     </div>`;
 
   if(job.mitigationNA){
-    html += `<div class="report-section"><div class="report-h">Mitigation</div><p>Not applicable &mdash; this job is reconstruction only.</p></div>`;
+    html += `<div class="report-section"><div class="report-h">Mitigation</div><p>Not applicable &mdash; this job is ${otherSidesText(job)} only.</p></div>`;
   }
 
   scopes.forEach(({type, sc})=>{
@@ -3467,7 +3502,7 @@ function generateJobReportHtml(job){
     html += reportCollectionsHtml(job, type, sc);
 
     const events = [];
-    events.push({ date: sc.createdAt || job.dateReceived, label: type==='Mitigation' ? 'Lead received' : 'Reconstruction opportunity opened' });
+    events.push({ date: sc.createdAt || job.dateReceived, label: type==='Mitigation' ? 'Lead received' : type+' opportunity opened' });
     const phases = getEffectivePhases(job, type);
     phases.forEach(p=>{
       if(sc.phases[p.key]) events.push({ date: sc.phases[p.key], label: `${p.label} completed` });
@@ -3487,17 +3522,16 @@ function generateJobReportHtml(job){
     html += `</div>`;
   });
 
-  if(job.scopes.mitigation && job.scopes.reconstruction){
-    const tm = scopeTotals(job.scopes.mitigation, 'Mitigation');
-    const tr = scopeTotals(job.scopes.reconstruction, 'Reconstruction');
-    const sum = (k)=> (tm[k]||0) + (tr[k]||0);
+  if(jobScopeList(job).length >= 2){
+    const tots = jobScopeList(job).map(x=>scopeTotals(x.sc, x.type));
+    const sum = (k)=> tots.reduce((s,t)=>s+(t[k]||0),0);
     const totalBilled = sum('totalBilled');
     const totalCost = sum('totalCost');
     const profit = totalBilled - totalCost + sum('abatementFee');
     const profitMarginPct = (totalBilled + sum('abatementFee')) ? (profit/(totalBilled + sum('abatementFee'))*100) : 0;
 
     html += `<div class="report-section"><div class="report-h">Total Financial Summary</div>`;
-    html += `<div class="report-doc-title" style="margin-bottom:8px;">Mitigation + Reconstruction combined</div><ul>`;
+    html += `<div class="report-doc-title" style="margin-bottom:8px;">${jobScopeList(job).map(x=>x.type).join(' + ')} combined</div><ul>`;
     html += `<li>Estimated: ${fmtMoney(sum('totalEstimated'))}</li>`;
     html += `<li>Billed: ${fmtMoney(totalBilled)}</li>`;
     html += `<li>Received: ${fmtMoney(sum('totalReceived'))}</li>`;
@@ -3611,7 +3645,7 @@ function renderJobDetail(){
 
   const contractorsKnown = new Set();
   jobs.forEach(j=>{
-    ['mitigation','reconstruction'].forEach(k=>{
+    SCOPE_KEYS.forEach(k=>{
       const sc = j.scopes[k];
       if(sc) migrateContractors(sc).forEach(c=>{ if(c.name) contractorsKnown.add(c.name); });
     });
@@ -3621,7 +3655,7 @@ function renderJobDetail(){
 
   const vendorsKnown = new Set();
   jobs.forEach(j=>{
-    ['mitigation','reconstruction'].forEach(k=>{
+    SCOPE_KEYS.forEach(k=>{
       const sc = j.scopes[k];
       if(sc) migrateMaterials(sc).forEach(m=>{ if(m.vendor) vendorsKnown.add(m.vendor); });
     });
@@ -3634,7 +3668,7 @@ function renderJobDetail(){
   } else if(job.mitigationNA){
     html += `<div class="jd-section">
       <div class="jd-section-head"><div class="h">Mitigation <span class="chip-sm" style="margin-left:6px;background:var(--gray-bg);color:var(--muted);">N/A</span></div></div>
-      <div class="hint">No mitigation opportunity for this job &mdash; reconstruction only.</div>
+      <div class="hint">No mitigation opportunity for this job &mdash; ${otherSidesText(job)} only.</div>
       <button class="export-btn" style="background:var(--gray-bg);color:var(--muted);margin-top:8px;" onclick="addMitigationScope()">Actually, this does have mitigation</button>
     </div>`;
   } else {
@@ -3656,7 +3690,18 @@ function renderJobDetail(){
       <button class="btn btn-cyan" style="width:auto;padding:0 18px;margin-top:10px;" onclick="addReconScope()">+ Add reconstruction scope</button>
     </div>`;
   }
-  if(job.scopes.mitigation && job.scopes.reconstruction){
+  if(job.scopes.contents){
+    html += scopeSectionHtml(job, 'Contents');
+  } else {
+    html += `<div class="jd-section recon-cta" style="padding:10px 14px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;">
+        <div><div style="font-weight:700;color:var(--ink);">No contents side</div>
+        <div style="font-size:12px;">Pack-out, storage &amp; pack-back (Workiz &ldquo;Contents Services&rdquo;).</div></div>
+        <button class="btn btn-cyan" style="width:auto;padding:0 16px;margin:0;white-space:nowrap;flex-shrink:0;" onclick="addContentsScope()">+ Add contents</button>
+      </div>
+    </div>`;
+  }
+  if(jobScopeList(job).length >= 2){
     html += totalFinancialSummaryHtml(job);
   }
   html += leadSectionHtml(job);
@@ -3674,16 +3719,14 @@ function renderJobDetail(){
   document.getElementById('jdBody').innerHTML = html;
 }
 function completeSectionHtml(job){
-  const mit = job.scopes.mitigation, recon = job.scopes.reconstruction;
-  const mitStatus = scopeStatus(mit), reconStatus = scopeStatus(recon);
   let revenue = 0, profit = 0, owed = 0;
-  [['Mitigation',mit], ['Reconstruction',recon]].forEach(([scType,sc])=>{
+  SCOPE_DEFS.map(d=>[d.type, job.scopes[d.key]]).forEach(([scType,sc])=>{
     if(sc && scopeStatus(sc)==='Landed'){
       const t = scopeTotals(sc, scType);
       revenue += t.totalBilled; profit += t.profit; owed += t.owed;
     }
   });
-  const anyOpen = (mitStatus==='Pipeline') || (reconStatus==='Pipeline');
+  const anyOpen = anyScopeStatus(job, 'Pipeline');
 
   if(job.completed){
     return `<div class="jd-section">
@@ -3743,18 +3786,17 @@ function formatPhoneInput(el){
 }
 
 function totalFinancialSummaryHtml(job){
-  const mit = job.scopes.mitigation, recon = job.scopes.reconstruction;
-  const tm = scopeTotals(mit, 'Mitigation');
-  const tr = scopeTotals(recon, 'Reconstruction');
-  const sum = (k)=> (tm[k]||0) + (tr[k]||0);
+  const sides = jobScopeList(job);
+  const tots = sides.map(x=>scopeTotals(x.sc, x.type));
+  const sum = (k)=> tots.reduce((s,t)=>s+(t[k]||0),0);
   const totalBilled = sum('totalBilled');
   const totalCost = sum('totalCost');
   const profit = totalBilled - totalCost + sum('abatementFee');
   const profitMarginPct = (totalBilled + sum('abatementFee')) ? (profit/(totalBilled + sum('abatementFee'))*100) : 0;
 
   return `<div class="jd-section" style="background:var(--blue-bg);border-color:var(--blue);">
-    <div class="jd-section-head"><div class="h">Total Financial Summary <span class="chip-sm" style="margin-left:6px;background:var(--card);color:var(--blue);">Mitigation + Reconstruction</span></div></div>
-    <div class="hint" style="margin-bottom:10px;">Combined totals across both scopes on this job.</div>
+    <div class="jd-section-head"><div class="h">Total Financial Summary <span class="chip-sm" style="margin-left:6px;background:var(--card);color:var(--blue);">${sides.map(x=>x.type).join(' + ')}</span></div></div>
+    <div class="hint" style="margin-bottom:10px;">Combined totals across ${sides.length===2?'both':'all '+sides.length} scopes on this job.</div>
 
     <div class="jd-section-head" style="margin-top:4px;"><div class="h" style="font-size:13px;">Estimate &rarr; Billed</div></div>
     <div class="totals-mini" style="flex-wrap:wrap;gap:8px 0;">
@@ -3793,11 +3835,11 @@ function totalFinancialSummaryHtml(job){
   </div>`;
 }
 function scopeSectionHtml(job, type){
-  const key = type==='Mitigation' ? 'mitigation' : 'reconstruction';
+  const key = scopeKeyOf(type);
   const sc = job.scopes[key];
   const status = scopeStatus(sc);
   const t = scopeTotals(sc, type);
-  const chipClass = status==='Landed' ? 'chip-landed' : status==='Lost' ? 'chip-lost' : (type==='Mitigation'?'chip-mit':'chip-recon');
+  const chipClass = status==='Landed' ? 'chip-landed' : status==='Lost' ? 'chip-lost' : (scopeChip(type));
 
   sc.lineItems.forEach(migrateLineItem);
   const lineItemsHtml = sc.lineItems.length===0
@@ -4027,6 +4069,7 @@ function scopeSectionHtml(job, type){
     <div class="jd-section-head" style="margin-top:16px;"><div class="h" style="font-size:13px;">Phase status</div></div>
     ${phasesHtml}
     ${type==='Mitigation' ? `<div class="scope-na-link" onclick="removeMitigationScope()">No mitigation on this job? Change to <b>Reconstruction only</b></div>` : ''}
+    ${type==='Contents' ? `<div class="scope-na-link" onclick="removeContentsScope()">Added by mistake? <b>Remove the Contents side</b></div>` : ''}
   </div>`;
 }
 
@@ -4169,6 +4212,45 @@ function addReconScope(){
   renderAll();
   showToast('Reconstruction scope added');
 }
+function otherSidesText(job){
+  const p = [];
+  if(job.scopes.reconstruction) p.push('reconstruction');
+  if(job.scopes.contents) p.push('contents');
+  return p.length ? p.join(' &amp; ') : 'reconstruction';
+}
+function addContentsScope(){
+  const job = getJob(currentJobId); if(!job) return;
+  if(job.removedContents && job.removedContents.scope && confirm('Bring back the Contents side that was removed earlier, with everything it had?\n\nOK = restore it  \u00b7  Cancel = start a new, empty Contents side')){
+    job.scopes.contents = job.removedContents.scope;
+    logActivity(job, 'Contents side restored');
+  } else {
+    job.scopes.contents = newScope();
+    logActivity(job, 'Contents side added (pack-out / storage / pack-back)');
+  }
+  delete job.removedContents;
+  job.updatedAt = new Date().toISOString();
+  saveJobs();
+  renderJobDetail();
+  renderAll();
+  showToast('Contents side added');
+}
+function removeContentsScope(){
+  const job = getJob(currentJobId); if(!job || !job.scopes.contents) return;
+  const sc = job.scopes.contents;
+  const t = scopeTotals(sc, 'Contents');
+  const has = [];
+  if(t.totalEstimated || t.totalBilled) has.push(`line items (${fmtMoney(t.totalBilled || t.totalEstimated)})`);
+  if((sc.payments||[]).length) has.push(`${sc.payments.length} payment${sc.payments.length>1?'s':''}`);
+  let msg = `Remove the Contents side from ${job.customerName}?`;
+  if(has.length) msg += `\n\nHeads up: it has ${has.join(', ')}. They'll be taken off the job (and out of totals and reports). "+ Add contents" can bring them back.`;
+  if(!confirm(msg)) return;
+  job.removedContents = { scope: sc, ...stamp() };
+  job.scopes.contents = null;
+  logActivity(job, `Contents side removed${has.length ? ' \u2014 had '+has.join(', ') : ''}`);
+  job.updatedAt = new Date().toISOString();
+  saveJobs('Contents side removed');
+  renderJobDetail(); renderAll();
+}
 function addMitigationScope(){
   const job = getJob(currentJobId);
   if(job.removedMitigation && job.removedMitigation.scope && confirm('Bring back the Mitigation section that was removed earlier, with everything it had?\n\nOK = restore it  \u00b7  Cancel = start a new, empty Mitigation section')){
@@ -4251,7 +4333,7 @@ function setProbability(type, value, fromSlider){
   if(value>0) sc.lossReason = '';
   if(value===100 && !sc.landedAt){
     sc.landedAt = new Date().toISOString();
-    syncMitigationLandedToEquipmentTracker(job, type); // mitigation OR reconstruction
+    syncMitigationLandedToEquipmentTracker(job, type); // any side (mitigation, reconstruction or contents)
   }
   if(value<100) sc.landedAt = null;
   if(!fromSlider || value%25===0) logActivity(job, `${type} set to ${value===100?'Landed (100%)':value+'%'}`);
@@ -4284,7 +4366,7 @@ async function syncMitigationLandedToEquipmentTracker(job, type){
     // normal saveJobs() round trip — rather than just this one device, so a
     // failure doesn't quietly go unnoticed until someone happens to check
     // Equipment Tracker and finds a customer name missing.
-    const fsc = (type==='Reconstruction' ? job.scopes.reconstruction : job.scopes.mitigation) || job.scopes.mitigation || job.scopes.reconstruction;
+    const fsc = getScope(job, type) || (jobScopeList(job)[0]||{}).sc;
     if(fsc){
       fsc.equipmentSyncFailed = true;
       fsc.equipmentSyncFailedAt = new Date().toISOString();
@@ -4297,7 +4379,7 @@ async function syncMitigationLandedToEquipmentTracker(job, type){
 // explicitly acknowledges it. Reads straight off the job data, so it shows
 // up for whoever opens Job Tracker next, on any device, not just the one
 // where the failure happened.
-function eqSyncFailed(j){ return !!(j.scopes && ((j.scopes.mitigation && j.scopes.mitigation.equipmentSyncFailed) || (j.scopes.reconstruction && j.scopes.reconstruction.equipmentSyncFailed))); }
+function eqSyncFailed(j){ return !!(j.scopes && SCOPE_KEYS.some(k=>j.scopes[k] && j.scopes[k].equipmentSyncFailed)); }
 // Once a day (office), make sure every open landed job — mitigation OR reconstruction —
 // is in the Equipment Tracker's customer list. Catches jobs that landed as
 // reconstruction-only before this fix, or that landed some other way.
@@ -4305,7 +4387,7 @@ async function equipmentCatchUp(){
   if(!EQUIPMENT_SYNC_READY || fieldData() || subMode() || !pinUser) return;
   let last = ''; try{ last = localStorage.getItem('vodaEqCatchUp') || ''; }catch(e){}
   if(last === todayStr()) return;
-  const want = visibleJobs().filter(j=>!j.completed && !j.archived && j.customerName && (scopeStatus(j.scopes.mitigation)==='Landed' || scopeStatus(j.scopes.reconstruction)==='Landed'));
+  const want = visibleJobs().filter(j=>!j.completed && !j.archived && j.customerName && anyScopeStatus(j, 'Landed'));
   if(!want.length) return;
   try{
     const getData = await (await fetch(`${EQUIPMENT_API_URL}?action=getAll`)).json();
@@ -4342,7 +4424,7 @@ function renderEquipmentSyncBanner(){
 function dismissEquipmentSyncBanner(){
   if(!confirm("Confirm you've seen this and dealt with it (checked or manually added the customer in Equipment Tracker)?")) return;
   const failed = jobs.filter(eqSyncFailed);
-  failed.forEach(j=>{ ['mitigation','reconstruction'].forEach(k=>{ if(j.scopes[k]) j.scopes[k].equipmentSyncFailed = false; }); });
+  failed.forEach(j=>{ SCOPE_KEYS.forEach(k=>{ if(j.scopes[k]) j.scopes[k].equipmentSyncFailed = false; }); });
   saveJobs();
   renderEquipmentSyncBanner();
 }
@@ -4382,7 +4464,8 @@ function editLineItem(type, id){
   const li = sc.lineItems.find(x=>x.id===id);
   if(!li) return;
   migrateLineItem(li);
-  document.getElementById('liType').innerHTML = LINE_TYPES[type].map(t=>`<option value="${t}" ${t===li.type?'selected':''}>${t}</option>`).join('');
+  const liTypes = LINE_TYPES[type].includes(li.type) || !li.type ? LINE_TYPES[type] : [li.type, ...LINE_TYPES[type]]; // keep an older type (e.g. Pack Out on Mitigation)
+  document.getElementById('liType').innerHTML = liTypes.map(t=>`<option value="${t}" ${t===li.type?'selected':''}>${t}</option>`).join('');
   document.getElementById('liEstimated').value = li.estimated||'';
   document.getElementById('liBilled').value = li.billed||'';
   document.getElementById('liNotes').value = li.notes||'';
@@ -4719,7 +4802,7 @@ function togglePhase(type, key){
   const ph = getEffectivePhases(job, type).find(p=>p.key===key);
   const phName = ph ? ph.label : 'Phase';
   logActivity(job, `${type}: ${phName} ${sc.phases[key] ? 'checked off' : 'unchecked'}`);
-  if(type==='Mitigation' && key==='billingDate' && sc.phases[key]) autoBillingFromPhase(job, sc, type, sc.phases[key]);
+  if((type==='Mitigation' || type==='Contents') && key==='billingDate' && sc.phases[key]) autoBillingFromPhase(job, sc, type, sc.phases[key]);
   saveJobs(sc.phases[key] ? `${phName} checked off` : `${phName} unchecked`);
   renderJobDetail();
   renderJobsList();
@@ -4763,12 +4846,12 @@ function renderSearchAll(){
   }
   wrap.innerHTML = matches.map(j=>{
     const chips = [];
-    ['mitigation','reconstruction'].forEach(k=>{
+    SCOPE_KEYS.forEach(k=>{
       const sc = j.scopes[k];
       const st = scopeStatus(sc);
       if(!st) return;
-      const label = k==='mitigation'?'Mitigation':'Reconstruction';
-      const cls = st==='Landed'?'chip-landed':st==='Lost'?'chip-lost':(k==='mitigation'?'chip-mit':'chip-recon');
+      const label = scopeTypeOf(k);
+      const cls = st==='Landed'?'chip-landed':st==='Lost'?'chip-lost':scopeChip(k);
       chips.push(`<span class="chip-sm ${cls}">${label} · ${st}</span>`);
     });
     return `<div class="job-card" onclick="closeModal('modalSearchAll');openJobDetail('${j.id}')">
@@ -5102,7 +5185,7 @@ function ensureCollections(job, sc, type){
   if(t.totalBilled>0){
     // existing job that was already billed before this update: start it as active
     const c = sc.collections;
-    c.billingSentDate = (type==='Mitigation' && sc.phases && sc.phases.billingDate) || earliestBilledDate(sc) || todayStr();
+    c.billingSentDate = ((type==='Mitigation' || type==='Contents') && sc.phases && sc.phases.billingDate) || earliestBilledDate(sc) || todayStr();
     if(t.owed<=0.005) c.step = job.completed ? 'closed' : 'paid';
     else {
       c.step = 'invoiceSent';
@@ -5165,12 +5248,11 @@ function nextActionLine(sc){
   if(!na || !na.text) return `<div class="na-line na-red">⚠ No next action set</div>`;
   return `<div class="na-line ${st.cls}"><b>Next:</b> ${escapeHtml(na.text)} &middot; ${st.label}${na.assignee ? ' &middot; '+escapeHtml(na.assignee) : ''}</div>`;
 }
-function scopeKeyOf(type){ return type==='Mitigation' ? 'mitigation' : 'reconstruction'; }
 // Every collections account across visible jobs (one per scope).
 function allCollAccounts(){
   const out = [];
   visibleJobs().forEach(j=>{
-    [['mitigation','Mitigation'],['reconstruction','Reconstruction']].forEach(([k,type])=>{
+    SCOPE_KT.forEach(([k,type])=>{
       const sc = j.scopes[k];
       if(!sc) return;
       if(!sc.collections) ensureCollections(j, sc, type);
@@ -5204,19 +5286,21 @@ function renderCollAccount(){
   if(!job) return;
   if(job.scopes.mitigation) syncCollFromJob(job, job.scopes.mitigation, 'Mitigation');
   if(job.scopes.reconstruction) syncCollFromJob(job, job.scopes.reconstruction, 'Reconstruction');
+  if(job.scopes.contents) syncCollFromJob(job, job.scopes.contents, 'Contents');
   let autoCh = false;
-  ['Mitigation','Reconstruction'].forEach(t=>{ const s = getScope(job, t); if(s && collAutoUpdate(job, s, t)) autoCh = true; });
+  SCOPE_TYPES.forEach(t=>{ const s = getScope(job, t); if(s && collAutoUpdate(job, s, t)) autoCh = true; });
   if(autoCh){ job.updatedAt = new Date().toISOString(); collAutoSave(); }
   document.getElementById('collTitle').textContent = job.customerName;
   const parts = [];
   if(job.scopes.mitigation) parts.push('Mitigation');
   if(job.scopes.reconstruction) parts.push('Reconstruction');
+  if(job.scopes.contents) parts.push('Contents');
   document.getElementById('collSub').textContent = 'Collections — ' + (parts.join(' + ') || 'no scopes');
   let h = '';
-  ['Mitigation','Reconstruction'].forEach(type=>{
+  SCOPE_TYPES.forEach(type=>{
     const sc = getScope(job, type);
     h += `<div class="coll-panel ${type===collAcctType?'focus':''}" id="collPanel-${type}">`;
-    h += `<div class="coll-panel-head"><span class="chip-sm ${type==='Mitigation'?'chip-mit':'chip-recon'}">${type}</span>`;
+    h += `<div class="coll-panel-head"><span class="chip-sm ${scopeChip(type)}">${type}</span>`;
     if(sc){
       if(!sc.collections) ensureCollections(job, sc, type);
       const ct = collTotals(job, sc, type);
@@ -5224,7 +5308,7 @@ function renderCollAccount(){
       h += `<span class="coll-panel-amt" style="color:${ct.outstanding>0 && sc.collections.step!=='notBilled'?'var(--red)':'inherit'};">${sc.collections.step==='notBilled' ? 'Not billed' : fmtMoney(ct.outstanding)+' owed'}</span></div>`;
       h += renderCollPanel(job, sc, type);
     } else {
-      h += `</div><div class="empty" style="padding:8px 0 4px;">No ${type.toLowerCase()} scope on this job${type==='Reconstruction' ? ' yet. Add it from the job screen when reconstruction is sold.' : '.'}</div>`;
+      h += `</div><div class="empty" style="padding:8px 0 4px;">No ${type.toLowerCase()} scope on this job${type==='Reconstruction' ? ' yet. Add it from the job screen when reconstruction is sold.' : type==='Contents' ? ' (pack-out / storage). Add it from the job screen if there is one.' : '.'}</div>`;
     }
     h += `</div>`;
   });
@@ -5463,7 +5547,7 @@ function confirmBillingSent(){
     c.step = 'invoiceSent';
     c.nextAction = { text: txt, due, assignee: document.getElementById('bsNaWho').value };
     collLog(sc, { kind:'billing', text:`Billing sent ${fmtDate(date)} — invoice ${fmtMoney(ct.invoice)}. Account active. Next: ${txt} (due ${fmtDate(due)})` });
-    if(type==='Mitigation' && !sc.phases.billingDate) sc.phases.billingDate = date;
+    if((type==='Mitigation' || type==='Contents') && !sc.phases.billingDate) sc.phases.billingDate = date;
   } else if(date!==c.billingSentDate){
     collLog(sc, { kind:'billing', text:`Billing sent date changed ${fmtDate(c.billingSentDate)} → ${fmtDate(date)}` });
   }
@@ -5806,7 +5890,7 @@ function refreshCollViews(){
 function deductibleInfo(job){
   const d = job.deductible || {};
   const amount = Number(d.amount)||0;
-  const type = d.appliedTo || (job.scopes.mitigation ? 'Mitigation' : 'Reconstruction');
+  const type = d.appliedTo || (job.scopes.mitigation ? 'Mitigation' : job.scopes.reconstruction ? 'Reconstruction' : 'Contents');
   const sc = job.scopes[scopeKeyOf(type)];
   const pays = sc ? (sc.payments||[]).filter(p=>p.deductible) : [];
   const paid = pays.reduce((s,p)=>s+(Number(p.amount)||0),0);
@@ -5819,8 +5903,8 @@ function deductibleStatusText(job){
 }
 function deductibleSectionHtml(job){
   const d = deductibleInfo(job);
-  const hasMit = !!job.scopes.mitigation, hasRec = !!job.scopes.reconstruction;
-  const anyIns = ['mitigation','reconstruction'].some(k=>job.scopes[k] && job.scopes[k].payerType==='Insurance');
+  const hasMit = !!job.scopes.mitigation, hasRec = !!job.scopes.reconstruction, hasCont = !!job.scopes.contents;
+  const anyIns = SCOPE_KEYS.some(k=>job.scopes[k] && job.scopes[k].payerType==='Insurance');
   return `<div class="jd-section">
     <div class="jd-section-head"><div class="h">Deductible</div>${d.amount ? `<span class="chip-sm ${d.paidInFull?'chip-landed':'chip-lost'}">${d.paidInFull?'Paid in Full':fmtMoney(d.remaining)+' owed'}</span>` : ''}</div>
     ${!anyIns ? `<div class="hint" style="margin-top:0;margin-bottom:8px;">Only used on insurance jobs (set Payer to Insurance on a scope).</div>` : ''}
@@ -5829,6 +5913,7 @@ function deductibleSectionHtml(job){
       <div class="field"><label>Applied to</label><select onchange="updateDeductible('appliedTo', this.value)">
         ${hasMit ? `<option value="Mitigation" ${d.appliedTo==='Mitigation'?'selected':''}>Mitigation</option>` : ''}
         ${hasRec ? `<option value="Reconstruction" ${d.appliedTo==='Reconstruction'?'selected':''}>Reconstruction</option>` : ''}
+        ${hasCont ? `<option value="Contents" ${d.appliedTo==='Contents'?'selected':''}>Contents</option>` : ''}
       </select></div>
     </div>
     ${d.amount ? `<div class="totals-mini"><div>Deductible<br><b>${fmtMoney(d.amount)}</b></div><div>Paid<br><b>${fmtMoney(d.paid)}</b></div><div>Still owed<br><b style="color:${d.remaining>0?'var(--red)':'#1F9254'}">${fmtMoney(d.remaining)}</b></div></div>
@@ -5927,7 +6012,7 @@ function scopeCollCardHtml(job, type){
   </div>`;
 }
 
-/* ---------- tabs: Mitigation | Reconstruction | Collections | All ---------- */
+/* ---------- tabs: Mitigation | Reconstruction | Contents | Collections | All ---------- */
 let jobsTab = 'Mitigation';
 let jobsAssignedFilter = '';
 let jobsOverdueOnly = false;
@@ -5936,10 +6021,10 @@ let myFollowupsOnly = false;
 function setJobsTab(tab){
   jobsTab = tab;
   document.querySelectorAll('#jobsTabSeg button').forEach(b=>b.classList.toggle('active', b.dataset.tab===tab));
-  if(tab==='Mitigation' || tab==='Reconstruction') jobsTypeFilter = tab;
-  document.getElementById('jobsStatusSelect').style.display = (tab==='Mitigation'||tab==='Reconstruction') ? '' : 'none';
+  if(isScopeType(tab)) jobsTypeFilter = tab;
+  document.getElementById('jobsStatusSelect').style.display = isScopeType(tab) ? '' : 'none';
   document.getElementById('collStepSelect').style.display = tab==='Collections' ? '' : 'none';
-  document.getElementById('completedReportBtn').style.display = ((tab==='Mitigation'||tab==='Reconstruction') && jobsStatusFilter==='Completed') ? 'flex' : 'none';
+  document.getElementById('completedReportBtn').style.display = (isScopeType(tab) && jobsStatusFilter==='Completed') ? 'flex' : 'none';
   document.getElementById('collDashboard').style.display = tab==='Collections' ? 'block' : 'none';
   updatePrintTitle('jobs');
   renderJobsList();
@@ -5951,7 +6036,7 @@ function fillJobsAssignedSelect(){
   sel.innerHTML = `<option value="">Everyone</option>` + names.map(n=>`<option value="${escapeHtml(n)}" ${n===jobsAssignedFilter?'selected':''}>${escapeHtml(n)}</option>`).join('');
 }
 function jobHasOverdueAction(j){
-  return ['mitigation','reconstruction'].some(k=>{ const sc=j.scopes[k]; return sc && sc.collections && nextActionState(sc).overdue; });
+  return SCOPE_KEYS.some(k=>{ const sc=j.scopes[k]; return sc && sc.collections && nextActionState(sc).overdue; });
 }
 function passesJobFilters(j){
   if(jobsAssignedFilter && j.assignedTo!==jobsAssignedFilter) return false;
@@ -6012,7 +6097,7 @@ function renderCollectionsTab(wrap){
   list.forEach(a=>{ if(!byJob[a.job.id]){ byJob[a.job.id] = []; order.push(a.job.id); } byJob[a.job.id].push(a); });
   wrap.innerHTML = order.map(id=>{
     const job = getJob(id);
-    const lines = ['Mitigation','Reconstruction'].map(type=>{
+    const lines = SCOPE_TYPES.map(type=>{
       const a = accts.find(x=>x.job.id===id && x.type===type);
       if(!a) return '';
       return collLineHtml(a, byJob[id].includes(a));
@@ -6027,10 +6112,10 @@ function renderCollectionsTab(wrap){
 }
 function collLineHtml(a, matched){
   const c = a.sc.collections, inactive = c.step==='notBilled';
-  const short = a.type==='Mitigation' ? 'MIT' : 'RECON';
+  const short = scopeShort(a.type);
   return `<div class="coll-line ${inactive?'coll-gray':''} ${matched?'':'dim'}" onclick="event.stopPropagation();openCollAccount('${a.job.id}','${a.type}')">
       <div class="top">
-        <div class="nm" style="font-size:13px;"><span class="chip-sm ${a.type==='Mitigation'?'chip-mit':'chip-recon'}">${short}</span> ${collStepLabel(a.sc, c.step)}${c.escalate?' <span class="crit-badge">Escalate</span>':''}</div>
+        <div class="nm" style="font-size:13px;"><span class="chip-sm ${scopeChip(a.type)}">${short}</span> ${collStepLabel(a.sc, c.step)}${c.escalate?' <span class="crit-badge">Escalate</span>':''}</div>
         <div class="amt" style="font-size:14px;color:${a.ct.outstanding>0&&!inactive?'var(--red)':'inherit'};">${inactive ? (a.ct.invoice? fmtMoney(a.ct.invoice)+' billed' : '—') : fmtMoney(a.ct.outstanding)}</div>
       </div>
       <div class="sub">${inactive ? 'Inactive until billing is sent' : `${a.ct.daysOut}d since billed`}${a.ct.path==='insurance' && !inactive ? ` &middot; Ins ${fmtMoney(a.ct.insNet)} / Cust ${fmtMoney(a.ct.custNet)}` : ''}${(c.noResponseCount||0)>0 ? ` &middot; ${c.noResponseCount} no-response` : ''}</div>
@@ -6042,7 +6127,7 @@ function _unusedCollRow(a){
     const border = inactive ? 'var(--line)' : a.na.overdue ? 'var(--red)' : a.na.today ? 'var(--yellow)' : collNeedsNextAction(a.sc) ? 'var(--green)' : 'var(--line)';
     return `<div class="job-card ${inactive?'coll-gray':''}" style="border-left:4px solid ${border};" onclick="openCollAccount('${a.job.id}','${a.type}')">
       <div class="top">
-        <div class="nm">${escapeHtml(a.job.customerName)} <span class="chip-sm ${a.type==='Mitigation'?'chip-mit':'chip-recon'}">${a.type==='Mitigation'?'MIT':'RECON'}</span>${c.escalate?' <span class="crit-badge">Escalate</span>':''}</div>
+        <div class="nm">${escapeHtml(a.job.customerName)} <span class="chip-sm ${scopeChip(a.type)}">${scopeShort(a.type)}</span>${c.escalate?' <span class="crit-badge">Escalate</span>':''}</div>
         <div class="amt" style="color:${a.ct.outstanding>0&&!inactive?'var(--red)':'inherit'};">${inactive ? fmtMoney(a.ct.invoice) : fmtMoney(a.ct.outstanding)}</div>
       </div>
       <div class="sub">${collStepLabel(a.sc, c.step)}${inactive ? ' &middot; inactive' : ` &middot; ${a.ct.daysOut}d since billed`}${a.ct.path==='insurance' && !inactive ? ` &middot; Ins ${fmtMoney(a.ct.insNet)} / Cust ${fmtMoney(a.ct.custNet)}` : ''}${(c.noResponseCount||0)>0 ? ` &middot; ${c.noResponseCount} no-response` : ''}</div>
@@ -6062,7 +6147,7 @@ function renderAllTab(wrap){
   wrap.innerHTML = all.map(j=>{
     const badges = [];
     let ins = 0, cust = 0;
-    [['mitigation','Mitigation','MIT','chip-mit'],['reconstruction','Reconstruction','RECON','chip-recon']].forEach(([k,type,short,cls])=>{
+    SCOPE_DEFS.map(d=>[d.key,d.type,d.short,d.chip]).forEach(([k,type,short,cls])=>{
       const sc = j.scopes[k];
       const lbl = scopeStatusLabel(j, sc);
       if(!lbl) return;
@@ -6233,7 +6318,7 @@ function dailyCollReportHtml(person){
       <td class="ck"><span class="box"></span></td>
       <td>${i+1}</td>
       <td><b>${escapeHtml(a.job.customerName)}</b>${a.job.phone?`<div class="sm">${escapeHtml(a.job.phone)}</div>`:''}</td>
-      <td>${a.type==='Mitigation'?'MIT':'RECON'}</td>
+      <td>${scopeShort(a.type)}</td>
       <td>${a.ct.path==='insurance' ? escapeHtml(a.sc.insuranceCompany||'Insurance') : 'Customer'}</td>
       <td>${collStepLabel(a.sc, c.step)}${c.escalate?'<div class="sm red"><b>ESCALATE</b></div>':''}</td>
       <td style="white-space:nowrap;">${c.billingSentDate ? fmtDate(c.billingSentDate) : '—'}</td>
@@ -6261,7 +6346,7 @@ function dailyCollReportHtml(person){
 /* ---------- per-job collections report ---------- */
 function jobCollReportHtml(job){
   if(!job) return '<div class="empty">Job not found.</div>';
-  const scopes = [['Mitigation', job.scopes.mitigation], ['Reconstruction', job.scopes.reconstruction]].filter(x=>x[1]);
+  const scopes = SCOPE_DEFS.map(d=>[d.type, job.scopes[d.key]]).filter(x=>x[1]);
   scopes.forEach(([type, sc])=>{ if(!sc.collections) ensureCollections(job, sc, type); });
   let h = letterheadHtml('Collections Report', `Generated ${fmtStamp(new Date().toISOString())}${pinUser ? ' by '+escapeHtml(pinUser) : ''}`);
   const insCo = scopes.map(([,sc])=>sc.insuranceCompany).filter(Boolean)[0] || '';
@@ -6323,9 +6408,9 @@ function openEditDates(){
   add('Job', 'Date received', ()=>job.dateReceived||'', v=>{ job.dateReceived = v; });
   if(job.workComplete) add('Job', 'Work completed', ()=>dateOnly(job.workCompleteAt), v=>{ job.workCompleteAt = v; });
   if(job.completed) add('Job', 'Job completed / finalized', ()=>dateOnly(job.completedAt), v=>{ job.completedAt = v; });
-  [['Mitigation', job.scopes.mitigation], ['Reconstruction', job.scopes.reconstruction]].forEach(([type, sc])=>{
+  SCOPE_DEFS.map(d=>[d.type, job.scopes[d.key]]).forEach(([type, sc])=>{
     if(!sc) return;
-    add(type, type==='Mitigation' ? 'Lead received / opened' : 'Reconstruction opened', ()=>dateOnly(sc.createdAt), v=>{ sc.createdAt = v; });
+    add(type, type==='Mitigation' ? 'Lead received / opened' : type+' opened', ()=>dateOnly(sc.createdAt), v=>{ sc.createdAt = v; });
     if(sc.probability>=100) add(type, 'Landed (won)', ()=>dateOnly(sc.landedAt), v=>{ sc.landedAt = v; });
     getEffectivePhases(job, type).forEach(p=>{
       if(sc.phaseNA[p.key]) return;
@@ -6357,14 +6442,14 @@ function confirmEditDates(){
     changed[f.group+'|'+f.label.split(':')[0]] = v;
     changes.push(`${f.group==='Job'?'':f.group+' '}${f.label}: ${before?fmtDate(before):'blank'} → ${v?fmtDate(v):'not done'}`);
     // checking "Invoice with Full Packet" with a date also starts collections from that date
-    if(f.note==='phase' && v && f.group==='Mitigation' && f.label==='Invoice with Full Packet') autoBillingFromPhase(job, job.scopes.mitigation, 'Mitigation', v);
+    if(f.note==='phase' && v && (f.group==='Mitigation' || f.group==='Contents') && f.label==='Invoice with Full Packet') autoBillingFromPhase(job, getScope(job, f.group), f.group, v);
   });
   // Collections aging follows the real billing date unless it was set by hand here.
-  [['Mitigation', job.scopes.mitigation], ['Reconstruction', job.scopes.reconstruction]].forEach(([type, sc])=>{
+  SCOPE_DEFS.map(d=>[d.type, job.scopes[d.key]]).forEach(([type, sc])=>{
     if(!sc || !sc.collections || sc.collections.step==='notBilled') return;
     if(changed[type+'|Billing sent (collections aging)']!==undefined) return;
     let nd = '';
-    if(type==='Mitigation' && changed['Mitigation|Invoice with Full Packet']) nd = changed['Mitigation|Invoice with Full Packet'];
+    if(type!=='Reconstruction' && changed[type+'|Invoice with Full Packet']) nd = changed[type+'|Invoice with Full Packet'];
     else if(changed[type+'|Billed']!==undefined) nd = earliestBilledDate(sc);
     if(nd && nd!==sc.collections.billingSentDate){
       changes.push(`${type} Billing sent (collections aging): ${fmtDate(sc.collections.billingSentDate)} → ${fmtDate(nd)}`);
@@ -6374,8 +6459,8 @@ function confirmEditDates(){
   closeModal('modalEditDates');
   if(!changes.length){ showToast('No dates changed'); return; }
   logActivity(job, 'Dates edited — ' + changes.join('; '));
-  ['mitigation','reconstruction'].forEach(k=>{ const sc = job.scopes[k]; if(sc && sc.collections) collLog(sc, { kind:'note', text:'Dates edited — ' + changes.filter(c=>c.startsWith(k==='mitigation'?'Mitigation':'Reconstruction')).join('; ') }); });
-  ['mitigation','reconstruction'].forEach(k=>{ const sc = job.scopes[k]; if(sc && sc.collections) sc.collections.log = sc.collections.log.filter(e=>e.text!=='Dates edited — '); });
+  SCOPE_KEYS.forEach(k=>{ const sc = job.scopes[k]; if(sc && sc.collections) collLog(sc, { kind:'note', text:'Dates edited — ' + changes.filter(c=>c.startsWith(scopeTypeOf(k))).join('; ') }); });
+  SCOPE_KEYS.forEach(k=>{ const sc = job.scopes[k]; if(sc && sc.collections) sc.collections.log = sc.collections.log.filter(e=>e.text!=='Dates edited — '); });
   job.updatedAt = new Date().toISOString();
   saveJobs(`${changes.length} date${changes.length>1?'s':''} updated`);
   renderJobDetail(); renderAll();
@@ -6478,7 +6563,7 @@ function clearAllTestUpdates(){
 function normName(s){ return String(s||'').trim().toLowerCase(); }
 function jobSubs(job){
   const names = new Set();
-  ['mitigation','reconstruction'].forEach(k=>{ const sc = job.scopes && job.scopes[k]; if(sc) migrateContractors(sc).forEach(c=>{ if(c.name) names.add(c.name.trim()); }); });
+  SCOPE_KEYS.forEach(k=>{ const sc = job.scopes && job.scopes[k]; if(sc) migrateContractors(sc).forEach(c=>{ if(c.name) names.add(c.name.trim()); }); });
   return [...names];
 }
 function subOnJob(job, name){ return jobSubs(job).some(n=>normName(n)===normName(name)); }
@@ -6532,6 +6617,8 @@ let subListTab = 'active', subSearch = '';
 function mitDone(j){
   if(j.completed) return true;
   const sc = j.scopes && j.scopes.mitigation;
+  const cs = j.scopes && j.scopes.contents;
+  if(!sc && cs) return !!(cs.phases && (cs.phases.packBack || cs.phases.certOfSatisfaction || cs.phases.billingDate)); // contents-only job
   if(sc && sc.phases && (sc.phases.certOfSatisfaction || sc.phases.billingDate)) return true;
   const u = mitLog(j)[0];
   return !!(u && u.drying===MIT_DRYING[2]); // equipment pulled
@@ -6558,14 +6645,15 @@ function renderSubLists(){
   const keep = x => subListTab==='all' || (subListTab==='active' ? !x.done : x.done);
   const mitList = mitAll.filter(keep), list = subAll.filter(keep);
   const doneTag = '<span class="sp-badge done">Complete</span>';
-  const mitHtml = !tech ? '' : `<div class="sp-title">Mitigation jobs (${mitList.length})</div>` + (mitList.length ? mitList.map(({j, done})=>{
+  const mitHtml = !tech ? '' : `<div class="sp-title">Mitigation &amp; contents jobs (${mitList.length})</div>` + (mitList.length ? mitList.map(({j, done})=>{
     const u = mitLog(j)[0];
     const sentToday = (j.mitLog||[]).filter(x=>normName(x.by)===normName(me) && x.date===todayStr()).map(x=>x.at).sort().pop();
     const nv = u && u.nextVisit && !u.nextVisit.notScheduled ? u.nextVisit : null;
     return `<div class="sp-card ${done?'is-done':''}" onclick="subOpenJob('${j.id}','mit')">
       <div class="sp-card-top"><b>${escapeHtml(j.customerName)}</b>${sentToday ? `<span class="sp-badge go">✓ Submitted ${new Date(sentToday).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:BUSINESS_TZ})}</span>` : done ? doneTag : (nv && nv.date===todayStr() ? '<span class="sp-badge">Visit today</span>' : '')}</div>
       <div class="sp-line">${escapeHtml(j.address||'No address on file')}</div>
-      ${done ? '' : `<div class="sp-line">Drying day <b>${u ? dryingDay(j) : '—'}</b> &middot; Equipment: <b>${escapeHtml(equipText(equipTimeline(j).now, (mitLog(j).find(x=>x.otherEquip)||{}).otherEquip))}</b></div>
+      ${scopeStatus(j.scopes.contents)==='Landed' ? `<div class="sp-line"><span class="chip-sm chip-cont">Contents</span> Next: <b>${escapeHtml(phaseNext(j,'Contents')||'All steps done')}</b></div>` : ''}
+      ${done || !j.scopes.mitigation ? (done || !nv ? '' : `<div class="sp-line">Next visit: <b>${visitText(nv)}</b></div>`) : `<div class="sp-line">Drying day <b>${u ? dryingDay(j) : '—'}</b> &middot; Equipment: <b>${escapeHtml(equipText(equipTimeline(j).now, (mitLog(j).find(x=>x.otherEquip)||{}).otherEquip))}</b></div>
       <div class="sp-line">Next visit: <b>${nv ? visitText(nv) : '—'}</b></div>`}
       <div class="sp-line muted">${u ? `Last update ${fmtDate(u.date)} by ${escapeHtml(u.by)}` : 'No updates yet'}</div>
     </div>`; }).join('') : `<div class="empty">${subSearch.trim() ? 'No jobs match your search.' : subListTab==='complete' ? 'No completed mitigation jobs.' : 'No open mitigation jobs right now.'}</div>`);
@@ -6591,7 +6679,7 @@ function payCheckNo(p){ if(p.checkNo) return String(p.checkNo); const m = String
 function showPayFor(name){ const k = personnel.find(n=>normName(n)===normName(name)); return !!(k && memberInfo(k).sub && memberInfo(k).showPay); }
 function myContracts(job, name){
   const out = [];
-  [['reconstruction','Reconstruction'],['mitigation','Mitigation']].forEach(([k,label])=>{
+  [['reconstruction','Reconstruction'],['mitigation','Mitigation'],['contents','Contents']].forEach(([k,label])=>{
     const sc = job.scopes && job.scopes[k]; if(!sc) return;
     (sc.contractors||[]).forEach(c=>{ if(normName(c.name)===normName(name)){
       const paid = (c.payments||[]).reduce((t,p)=>t+(Number(p.amount)||0),0), agreed = Number(c.bidAmount)||0;
@@ -6996,7 +7084,7 @@ function setOfficePhone(){
    mitigation jobs. Same idea as the sub updates: a quick tap form, saved as
    one note on the FieldNotes tab (job.mitLog in the app). No money shown.
    ===================================================================== */
-const MIT_VISITS = ['Initial / setup','Inspection','Monitoring','Demo','Equipment pull','Final readings'];
+const MIT_VISITS = ['Initial / setup','Inspection','Monitoring','Demo','Equipment pull','Final readings','Pack-out','Pack-back'];
 const MIT_DEMO = ['Flood cut 2 ft','Flood cut 4 ft','Baseboards','Carpet / pad','Cabinets','Vanity','Tile','Insulation','Ceiling'];
 const MIT_DRYING = ['Still drying','Dry — ready for final readings','Dry — equipment pulled'];
 const MIT_EQUIP = [['am','Air movers'],['dh','Dehumidifiers'],['as','Air scrubbers'],['ot','Other']];
@@ -7005,8 +7093,11 @@ const MIT_NOT_SCHED = ['Drying complete','Waiting on adjuster','Waiting on custo
 const DEFAULT_DRY_STANDARD = 12;
 function isTech(name){ return personnel.some(n=>normName(n)===normName(name) && !!memberInfo(n).tech); }
 function isFieldPerson(name){ return isSub(name) || isTech(name); }
-function mitOpen(j){ const sc = j.scopes && j.scopes.mitigation; return !!sc && scopeStatus(sc)==='Landed' && !j.completed && !j.archived; }
-function mitVisible(j){ const sc = j.scopes && j.scopes.mitigation; return !!sc && scopeStatus(sc)==='Landed' && !j.archived; } // open or complete
+// The mitigation crew also handles Contents (pack-out / pack-back), so a job
+// with a landed Contents side shows on their screen even without mitigation.
+function crewLanded(j){ return !!j.scopes && ['mitigation','contents'].some(k=>scopeStatus(j.scopes[k])==='Landed'); }
+function mitOpen(j){ return crewLanded(j) && !j.completed && !j.archived; }
+function mitVisible(j){ return crewLanded(j) && !j.archived; } // open or complete
 function jobsForTech(){ return visibleJobs().filter(mitVisible).sort((a,b)=>(a.customerName||'').localeCompare(b.customerName||'')); }
 function mitLog(job){ return (job.mitLog||[]).slice().sort((a,b)=>((b.date||'')+(b.at||'')).localeCompare((a.date||'')+(a.at||''))); }
 function defaultDryStd(){ return Number(teamSettings.dryStandard) || DEFAULT_DRY_STANDARD; }
@@ -7359,7 +7450,7 @@ function mitHelpHtml(){
 
 /* ---------- office: mitigation crew updates on the job ---------- */
 function mitSectionHtml(job){
-  const sc = job.scopes && job.scopes.mitigation; if(!sc) return '';
+  const sc = job.scopes && (job.scopes.mitigation || job.scopes.contents); if(!sc) return '';
   const log = mitLog(job);
   if(!log.length && !personnel.some(isTech) && scopeStatus(sc)!=='Landed') return '';
   const eq = equipTimeline(job).now, lastOther = (log.find(u=>u.otherEquip)||{}).otherEquip;
@@ -7607,7 +7698,7 @@ function phaseNext(job, type){
 function lastMoveDate(job, type){
   const sc = getScope(job, type); if(!sc) return '';
   const dates = [sc.landedAt, sc.createdAt, job.dateReceived, ...Object.values(sc.phases||{})].map(d=>dateOnly(d||'')).filter(d=>dateReady(d) && d<=todayStr());
-  const notes = (type==='Mitigation' ? (job.mitLog||[]) : (job.subLog||[])).map(u=>u.date).filter(Boolean);
+  const notes = (type==='Reconstruction' ? (job.subLog||[]) : (job.mitLog||[])).map(u=>u.date).filter(Boolean);
   return [...dates, ...notes].sort().pop() || '';
 }
 function morningReportHtml(person){
@@ -7665,7 +7756,7 @@ function morningReportHtml(person){
   /* estimates: in-house redline vs. out at Micon */
   const estRows = [];
   jobs.forEach(j=>{ if(j.completed || j.archived) return;
-    [['mitigation','Mitigation'],['reconstruction','Reconstruction']].forEach(([k,type])=>{ const sc = j.scopes[k]; if(!sc) return; const st = scopeStatus(sc); if(st!=='Landed' && st!=='Pipeline') return;
+    SCOPE_KT.forEach(([k,type])=>{ const sc = j.scopes[k]; if(!sc) return; const st = scopeStatus(sc); if(st!=='Landed' && st!=='Pipeline') return;
       const ek = estimateKeyFor(j, type); if(sc.phases[ek] || (sc.phaseNA||{})[ek]) return;
       estRows.push({ j, type, sc, out: estimateOut(sc), since: dateOnly(st==='Pipeline' ? (sc.createdAt||j.dateReceived||'') : (sc.landedAt||j.dateReceived||'')) }); }); });
   const estIn = estRows.filter(x=>!x.out).sort((a,b)=>(a.since||'').localeCompare(b.since||''));
@@ -7719,6 +7810,16 @@ function morningReportHtml(person){
   const reconOpen = jobs.filter(j=>{ const sc = j.scopes.reconstruction; return sc && scopeStatus(sc)==='Landed' && !j.completed && !j.archived; })
     .map(j=>({ j, next: phaseNext(j,'Reconstruction'), last: lastMoveDate(j,'Reconstruction') })).filter(x=>x.next).sort((a,b)=>(a.last||'').localeCompare(b.last||''));
 
+  /* ---------- 5. contents (pack-out / storage / pack-back) ---------- */
+  const contLanded = jobs.filter(j=>{ const sc = j.scopes.contents; return sc && scopeStatus(sc)==='Landed' && !j.completed && !j.archived; });
+  const done = (sc, k) => !!(sc.phases[k] || (sc.phaseNA||{})[k]);
+  const contStorage = contLanded.filter(j=>{ const sc = j.scopes.contents; return (sc.phases.packOut || sc.phases.inStorage) && !done(sc,'packBack'); })
+    .map(j=>{ const sc = j.scopes.contents; const since = dateOnly(sc.phases.inStorage || sc.phases.packOut || ''); return { j, since, next: phaseNext(j,'Contents') }; })
+    .sort((a,b)=>(a.since||'').localeCompare(b.since||''));
+  const contInvoice = contLanded.filter(j=>{ const sc = j.scopes.contents; return sc.phases.packBack && !done(sc,'billingDate') && !(sc.collections && sc.collections.step && sc.collections.step!=='notBilled'); });
+  const contOpen = contLanded.map(j=>({ j, next: phaseNext(j,'Contents'), last: lastMoveDate(j,'Contents') })).filter(x=>x.next).sort((a,b)=>(a.last||'').localeCompare(b.last||''));
+  const contPipe = jobs.filter(j=>{ const sc = j.scopes.contents; return sc && scopeStatus(sc)==='Pipeline' && !j.archived; }).sort((a,b)=>(a.dateReceived||'').localeCompare(b.dateReceived||''));
+
   /* ---------- build ---------- */
   let h = letterheadHtml('Morning Report', `${new Date(today+'T12:00:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'})} &middot; ${person ? 'Prepared for '+escapeHtml(person)+' (their assigned jobs)' : 'Everyone'} &middot; Generated ${fmtStamp(new Date().toISOString())}${pinUser ? ' by '+escapeHtml(pinUser) : ''}`);
   h += `<table class="rpt-summary"><tr>
@@ -7751,10 +7852,10 @@ function morningReportHtml(person){
   h += `<div class="mr-group">Collections &mdash; go after these today</div>`;
   h += `<div class="rpt-note"><b>Total outstanding${person?' (assigned to '+escapeHtml(person)+')':''}:</b> ${fmtMoney(owingTot)} across ${accts.length} account${accts.length===1?'':'s'} &middot; <b>Due today / overdue:</b> ${fmtMoney(dueTot)} &middot; Priority: escalations first, then most days late, then largest balance. Full details: Daily Collections Report.</div>`;
   h += sec('Priority list', dueColl.length, table(['#','Customer','Scope','Payer','Step','Days out','Owed','Next action','Assigned'], dueColl.map((a,i)=>{ const c = a.sc.collections, na = c.nextAction||{};
-    return tr([String(i+1), `<b>${escapeHtml(a.job.customerName)}</b>${a.job.phone?`<div class="sm">${escapeHtml(a.job.phone)}</div>`:''}`, a.type==='Mitigation'?'MIT':'RECON', a.ct.path==='insurance' ? escapeHtml(a.sc.insuranceCompany||'Insurance') : 'Customer', `${collStepLabel(a.sc, c.step)}${c.escalate?'<div class="sm red"><b>ESCALATE</b></div>':''}`, `<span class="${a.ct.daysOut>60?'red':''}">${a.ct.daysOut==null?'—':a.ct.daysOut}</span>`, `<b>${fmtMoney(a.ct.outstanding)}</b>${a.ct.path==='insurance'?`<div class="sm">Ins ${fmtMoney(a.ct.insNet)} &middot; Cust ${fmtMoney(a.ct.custNet)}</div>`:''}`, `${na.text?escapeHtml(na.text):'<span class="red">No next action set</span>'}${na.due?`<div class="sm ${a.na.overdue?'red':''}">${a.na.overdue?a.na.days+'d late':'due today'}</div>`:''}`, escapeHtml(na.assignee||a.job.assignedTo||'—')], a.na.overdue?'row-red':'row-amber'); })), 'Nothing due or overdue in collections today.');
-  if(soon.length) h += sec('Coming up in the next 2 days', soon.length, table(['Customer','Scope','Owed','Next action','Due','Assigned'], soon.map(a=>{ const na = a.sc.collections.nextAction||{}; return tr([`<b>${escapeHtml(a.job.customerName)}</b>`, a.type==='Mitigation'?'MIT':'RECON', fmtMoney(a.ct.outstanding), escapeHtml(na.text||''), fmtDate(na.due), escapeHtml(na.assignee||a.job.assignedTo||'—')]); })), '');
+    return tr([String(i+1), `<b>${escapeHtml(a.job.customerName)}</b>${a.job.phone?`<div class="sm">${escapeHtml(a.job.phone)}</div>`:''}`, scopeShort(a.type), a.ct.path==='insurance' ? escapeHtml(a.sc.insuranceCompany||'Insurance') : 'Customer', `${collStepLabel(a.sc, c.step)}${c.escalate?'<div class="sm red"><b>ESCALATE</b></div>':''}`, `<span class="${a.ct.daysOut>60?'red':''}">${a.ct.daysOut==null?'—':a.ct.daysOut}</span>`, `<b>${fmtMoney(a.ct.outstanding)}</b>${a.ct.path==='insurance'?`<div class="sm">Ins ${fmtMoney(a.ct.insNet)} &middot; Cust ${fmtMoney(a.ct.custNet)}</div>`:''}`, `${na.text?escapeHtml(na.text):'<span class="red">No next action set</span>'}${na.due?`<div class="sm ${a.na.overdue?'red':''}">${a.na.overdue?a.na.days+'d late':'due today'}</div>`:''}`, escapeHtml(na.assignee||a.job.assignedTo||'—')], a.na.overdue?'row-red':'row-amber'); })), 'Nothing due or overdue in collections today.');
+  if(soon.length) h += sec('Coming up in the next 2 days', soon.length, table(['Customer','Scope','Owed','Next action','Due','Assigned'], soon.map(a=>{ const na = a.sc.collections.nextAction||{}; return tr([`<b>${escapeHtml(a.job.customerName)}</b>`, scopeShort(a.type), fmtMoney(a.ct.outstanding), escapeHtml(na.text||''), fmtDate(na.due), escapeHtml(na.assignee||a.job.assignedTo||'—')]); })), '');
   if(abate.length) h += sec('Abatement finder’s fees due', abate.length, table(['Job','Company','Fee owed','Due'], abate.map(({j,ab,due})=>tr([jl(j), escapeHtml(ab.company||'Abatement co.'), fmtMoney(ab.balance), `${fmtDate(due.dueDate)}<div class="sm ${due.daysPastDue>0?'red':''}">${due.daysPastDue>0?due.daysPastDue+' days past due':due.daysPastDue===0?'due today':'in '+(-due.daysPastDue)+' days'}</div>`], due.daysPastDue>0?'row-red':''))), '');
-  if(toClose.length) h += `<div class="rpt-note">${toClose.length} account${toClose.length===1?' is':'s are'} paid in full and ready to close: ${toClose.map(a=>escapeHtml(a.job.customerName)+' ('+(a.type==='Mitigation'?'MIT':'RECON')+')').join(', ')}.</div>`;
+  if(toClose.length) h += `<div class="rpt-note">${toClose.length} account${toClose.length===1?' is':'s are'} paid in full and ready to close: ${toClose.map(a=>escapeHtml(a.job.customerName)+' ('+(scopeShort(a.type))+')').join(', ')}.</div>`;
 
   h += `<div class="mr-group">Reconstruction</div>`;
   h += sec(`Sub visits today &mdash; ${dayShort(today)}`, subVisits.length, table(['Time','Job','Sub','Planned work','Est. complete','Update sent?'], subVisits.map(({j,who,nv,u,sent})=>tr([escapeHtml(nv.window||'—'), jl(j), escapeHtml(who), escapeHtml(u.todo||'—'), latestEst(j)?fmtDate(latestEst(j)):'—', sent ? `✓ ${new Date(sent.at).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:BUSINESS_TZ})}` : '<span class="sm">not yet</span>']))), 'No sub visits planned for today.');
@@ -7765,6 +7866,13 @@ function morningReportHtml(person){
   h += sec('Schedule &mdash; next 7 days', week.length, table(['Day','Time','Job','Sub','Planned work'], (()=>{ let lastDay=''; return week.map(({j,who,nv,u})=>{ const first = nv.date!==lastDay; lastDay = nv.date; return tr([first?`<b>${dayShort(nv.date)}</b>`:'', escapeHtml(nv.window||'—'), jl(j), escapeHtml(who), escapeHtml(u.todo||'—')]); }); })()), 'No sub visits scheduled in the next 7 days.');
   h += sec('Open reconstruction jobs &mdash; next step (oldest first)', reconOpen.length, table(['Job','Next step','Last movement','Assigned','Sub(s)'], reconOpen.map(({j,next,last})=>tr([jl(j), `<b>${escapeHtml(next)}</b>`, `${last?fmtDate(last):'—'}<div class="sm ${last && daysBetween(last,today)>7?'red':''}">${ago(last)}</div>`, escapeHtml(j.assignedTo||'—'), escapeHtml(jobSubs(j).filter(isSub).join(', ')||'—')]))), 'No open reconstruction jobs.');
   if(reconPipe.length) h += sec('Reconstruction estimates waiting to land', reconPipe.length, table(['Job','Next step','Received','Assigned'], reconPipe.map(j=>tr([jl(j), escapeHtml(phaseNext(j,'Reconstruction')||'—'), `${fmtDate(j.dateReceived)}<div class="sm">${ago(j.dateReceived)}</div>`, escapeHtml(j.assignedTo||'—')]))), '');
+  if(contLanded.length || contPipe.length){
+    h += `<div class="mr-group">Contents &mdash; pack-out, storage &amp; pack-back</div>`;
+    h += sec('In storage now', contStorage.length, table(['Job','Packed out / stored','Days in storage','Next step','Assigned'], contStorage.map(({j,since,next})=>{ const d = since ? daysBetween(since, today) : null; return tr([jl(j), since?fmtDate(since):'—', d===null?'—':`<span class="${d>60?'red':''}">${d} day${d===1?'':'s'}</span>`, escapeHtml(next||'—'), escapeHtml(j.assignedTo||'—')], d>60?'row-amber':''); })), 'Nothing in storage.');
+    if(contInvoice.length) h += sec('Packed back &mdash; ready to invoice', contInvoice.length, table(['Job','Packed back','Assigned'], contInvoice.map(j=>tr([jl(j), fmtDate(dateOnly(j.scopes.contents.phases.packBack)), escapeHtml(j.assignedTo||'—')]))), '');
+    h += sec('Open contents jobs &mdash; next step (oldest first)', contOpen.length, table(['Job','Next step','Last movement','Assigned'], contOpen.map(({j,next,last})=>tr([jl(j), `<b>${escapeHtml(next)}</b>`, `${last?fmtDate(last):'—'}<div class="sm ${last && daysBetween(last,today)>7?'red':''}">${ago(last)}</div>`, escapeHtml(j.assignedTo||'—')]))), 'No open contents jobs.');
+    if(contPipe.length) h += sec('Contents waiting to land', contPipe.length, table(['Job','Next step','Received','Assigned'], contPipe.map(j=>tr([jl(j), escapeHtml(phaseNext(j,'Contents')||'—'), `${fmtDate(j.dateReceived)}<div class="sm">${ago(j.dateReceived)}</div>`, escapeHtml(j.assignedTo||'—')]))), '');
+  }
   h += `<div class="report-footer">Voda Job Tracker &middot; Morning Report &middot; ${fmtDate(today)} &middot; Check off each line as it's handled.</div>`;
   return h;
 }
@@ -7781,7 +7889,7 @@ function morningReportHtml(person){
    ===================================================================== */
 const LEAD_METHODS = ['Call','Text','Email','In person','Left voicemail'];
 const FOLLOW_UP_DAYS = 2; // default "next contact" suggestion
-function pipelineScopes(job){ return [['mitigation','Mitigation'],['reconstruction','Reconstruction']].filter(([k])=>scopeStatus(job.scopes[k])==='Pipeline').map(([k,t])=>t); }
+function pipelineScopes(job){ return SCOPE_KT.filter(([k])=>scopeStatus(job.scopes[k])==='Pipeline').map(([k,t])=>t); }
 function isOpenLead(job){ return !job.archived && pipelineScopes(job).length>0; }
 function leadContacts(job){ return (job.leadContacts||[]).slice().sort((a,b)=>((b.date||'')+(b.at||'')).localeCompare((a.date||'')+(a.at||''))); }
 function lastContact(job){ return leadContacts(job)[0] || null; }
@@ -8228,6 +8336,7 @@ function renderAR(){
   visibleJobs().forEach(j=>{
     if(j.scopes.mitigation) allScopes.push({job:j, type:'Mitigation', sc:j.scopes.mitigation});
     if(j.scopes.reconstruction) allScopes.push({job:j, type:'Reconstruction', sc:j.scopes.reconstruction});
+    if(j.scopes.contents) allScopes.push({job:j, type:'Contents', sc:j.scopes.contents});
   });
 
   const withAr = allScopes
@@ -8274,7 +8383,7 @@ function renderAR(){
   } else {
     wrap.innerHTML = withAr.sort((a,b)=>b.ar-a.ar).map(x=>`
       <div class="report-row" onclick="openJobDetail('${x.job.id}')" style="cursor:pointer;"><div class="report-row-head" style="cursor:pointer;">
-        <div class="nm">${x.job.customerName} <span class="chip-sm ${x.abatement?'chip-abate':(x.type==='Mitigation'?'chip-mit':'chip-recon')}">${x.abatement ? 'Abatement fee &middot; '+escapeHtml(abatementInfo(x.sc).company||'') : x.type}</span></div>
+        <div class="nm">${x.job.customerName} <span class="chip-sm ${x.abatement?'chip-abate':(scopeChip(x.type))}">${x.abatement ? 'Abatement fee &middot; '+escapeHtml(abatementInfo(x.sc).company||'') : x.type}</span></div>
         <div class="ct" style="color:var(--red);">${fmtMoney(x.ar)}</div>
       </div></div>`).join('');
   }
@@ -8323,12 +8432,12 @@ function setPhaseStatusType(type){
   document.getElementById('phaseStatusToggle').textContent = type;
   renderPhaseStatus();
 }
-const CRITICAL_PHASE_KEYS = { Mitigation: ['workAuth'], Reconstruction: [] };
+const CRITICAL_PHASE_KEYS = { Mitigation: ['workAuth'], Reconstruction: [], Contents: ['workAuth'] };
 /* Estimates can be written in-house or sent out to Micon Consulting (Phoenix).
    A job whose estimate is out at Micon is NOT redlined on the in-house list;
    it shows in its own "At Micon Consulting" group with how long it's been out. */
 const ESTIMATE_VENDOR = 'Micon Consulting';
-function estimateKeyFor(job, type){ return type==='Mitigation' ? 'estimate' : (job.scopes.mitigation ? 'reconEst' : 'estimate'); }
+function estimateKeyFor(job, type){ return type==='Contents' ? 'contentsEstimate' : type==='Mitigation' ? 'estimate' : (job.scopes.mitigation ? 'reconEst' : 'estimate'); }
 function estimateOut(sc){ return sc && sc.estimateBy && sc.estimateBy.vendor ? sc.estimateBy : null; }
 function setEstimateBy(type, who, jobId){
   const job = getJob(jobId || currentJobId); if(!job) return;
@@ -8364,7 +8473,7 @@ function estimateByHtml(job, type, sc){
   </div>`;
 }
 function countMissingEstimates(type){
-  const key = type==='Mitigation' ? 'mitigation' : 'reconstruction';
+  const key = scopeKeyOf(type);
   const openJobs = visibleJobs().filter(j=>{
     const sc = j.scopes[key];
     if(!sc || j.completed) return false;
@@ -8374,7 +8483,7 @@ function countMissingEstimates(type){
   let count = 0;
   openJobs.forEach(j=>{
     const sc = j.scopes[key];
-    const estimateKey = type==='Mitigation' ? 'estimate' : (j.scopes.mitigation ? 'reconEst' : 'estimate');
+    const estimateKey = estimateKeyFor(j, type);
     if(!sc.phases[estimateKey] && !sc.phaseNA[estimateKey] && !estimateOut(sc)) count++; // out at Micon doesn't count
   });
   return count;
@@ -8382,7 +8491,7 @@ function countMissingEstimates(type){
 function renderPhaseStatus(){
   const wrap = document.getElementById('reportPhaseStatus');
   if(!wrap) return;
-  const key = phaseStatusType==='Mitigation' ? 'mitigation' : 'reconstruction';
+  const key = scopeKeyOf(phaseStatusType);
   const critKeys = CRITICAL_PHASE_KEYS[phaseStatusType] || [];
 
   // A reconstruction-only job's Work Auth & Estimate live under the
@@ -8393,9 +8502,10 @@ function renderPhaseStatus(){
   if(combinedWrap){
     const mitMissing = countMissingEstimates('Mitigation');
     const reconMissing = countMissingEstimates('Reconstruction');
-    const totalMissing = mitMissing + reconMissing;
+    const contMissing = countMissingEstimates('Contents');
+    const totalMissing = mitMissing + reconMissing + contMissing;
     combinedWrap.innerHTML = totalMissing>0
-      ? `<div class="hint" style="background:var(--navy);color:#fff;font-weight:800;margin-bottom:10px;font-size:12.5px;">Across both tabs: ${totalMissing} job${totalMissing!==1?'s':''} missing an estimate &mdash; ${mitMissing} Mitigation, ${reconMissing} Reconstruction. Check both tabs, not just the one showing.</div>`
+      ? `<div class="hint" style="background:var(--navy);color:#fff;font-weight:800;margin-bottom:10px;font-size:12.5px;">Across all tabs: ${totalMissing} job${totalMissing!==1?'s':''} missing an estimate &mdash; ${mitMissing} Mitigation, ${reconMissing} Reconstruction${contMissing?', '+contMissing+' Contents':''}. Check every tab, not just the one showing.</div>`
       : '';
   }
 
@@ -8420,7 +8530,7 @@ function renderPhaseStatus(){
     // "the estimate" is the generic Estimate phase for Mitigation (and for
     // reconstruction-only jobs, which fold it in) — for a normal Reconstruction
     // scope that already has its own Mitigation, it's the Recon. Estimate.
-    const estimateKey = phaseStatusType==='Mitigation' ? 'estimate' : (j.scopes.mitigation ? 'reconEst' : 'estimate');
+    const estimateKey = estimateKeyFor(j, phaseStatusType);
     const noEst = !sc.phases[estimateKey] && !sc.phaseNA[estimateKey];
     const atVendor = noEst ? estimateOut(sc) : null;     // estimate is out at Micon: not on the in-house redline
     const estimateMissing = noEst && !atVendor;
@@ -8482,6 +8592,7 @@ function getAllScopesList(){
   visibleJobs().forEach(j=>{
     if(j.scopes.mitigation) list.push({job:j, type:'Mitigation', sc:j.scopes.mitigation});
     if(j.scopes.reconstruction) list.push({job:j, type:'Reconstruction', sc:j.scopes.reconstruction});
+    if(j.scopes.contents) list.push({job:j, type:'Contents', sc:j.scopes.contents});
   });
   return list;
 }
@@ -8692,10 +8803,10 @@ function renderAwaitingPaymentReport(){
   const rows = jobsAwaiting.map(j=>{
     let owed = 0, revenue = 0;
     const phaseSummaries = [];
-    ['mitigation','reconstruction'].forEach(k=>{
+    SCOPE_KEYS.forEach(k=>{
       const sc = j.scopes[k];
       if(sc && scopeStatus(sc)==='Landed'){
-        const type = k==='mitigation' ? 'Mitigation' : 'Reconstruction';
+        const type = scopeTypeOf(k);
         const t = scopeTotals(sc, type);
         owed += t.owed; revenue += t.totalBilled;
         const phases = getEffectivePhases(j, type);
@@ -8840,10 +8951,10 @@ function renderReports(){
 }
 function currentPhaseStatusText(job){
   const parts = [];
-  ['mitigation','reconstruction'].forEach(k=>{
+  SCOPE_KEYS.forEach(k=>{
     const sc = job.scopes[k];
     if(!sc) return;
-    const type = k==='mitigation' ? 'Mitigation' : 'Reconstruction';
+    const type = scopeTypeOf(k);
     const st = scopeStatus(sc);
     if(st==='Lost'){ parts.push(`${type}: Lost`); return; }
     const phases = getEffectivePhases(job, type);
@@ -8869,10 +8980,10 @@ function renderAllJobsReport(){
   let totalBilled=0, totalPaid=0, totalAgreed=0, totalPaidContractor=0;
   tbody.innerHTML = all.map((j,i)=>{
     let billed=0, paid=0;
-    ['mitigation','reconstruction'].forEach(k=>{
+    SCOPE_KEYS.forEach(k=>{
       const sc = j.scopes[k];
       if(!sc) return;
-      const t = scopeTotals(sc, k==='mitigation'?'Mitigation':'Reconstruction');
+      const t = scopeTotals(sc, scopeTypeOf(k));
       billed += t.totalBilled; paid += t.totalReceived;
     });
     const rc = j.scopes.reconstruction;
@@ -8914,10 +9025,10 @@ function exportCSV(){
     'Materials Cost','Cost of Lead','Labor Cost','Misc Cost','Royalty Fee','Total Cost','Asbestos Positive','Abatement Company','Abatement Estimate','Abatement Final Bill','Abatement Finder\'s Fee','Abatement Fee Received','Abatement Fee Received Date','Abatement Fee Owed','Profit Margin ($)','Profit Margin (%)','Loss Reason'];
   const rows = [];
   visibleJobs().forEach(j=>{
-    ['mitigation','reconstruction'].forEach(k=>{
+    SCOPE_KEYS.forEach(k=>{
       const sc = j.scopes[k];
       if(!sc) return;
-      const type = k==='mitigation'?'Mitigation':'Reconstruction';
+      const type = scopeTypeOf(k);
       const t = scopeTotals(sc, type);
       const scContractors = migrateContractors(sc);
       const contractorNames = scContractors.map(c=>c.name||'Unnamed').join('; ');
